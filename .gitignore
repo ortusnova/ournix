@@ -4,3 +4,4 @@ result-*
 *.fd
 *.iso
 .direnv/
+.vm/
