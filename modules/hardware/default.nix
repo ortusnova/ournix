@@ -2,6 +2,7 @@
 
 {
   imports = [
+    ./quirks
     ./p1-gen7.nix
     ./p1-nvidia.nix
     ./p1-power.nix

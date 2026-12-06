@@ -28,6 +28,10 @@ let
   };
 in
 {
+  imports = [
+    ./quirks
+  ];
+
   options.hardware.taichi = {
     enable = lib.mkEnableOption "ASRock X870 Taichi Creator + Ryzen 9 9950X3D + Radeon AI PRO R9700 hardware stack";
 
@@ -39,7 +43,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    hardware.cpu.amd.updateMicrocode = true;
+    hardware.quirks.amdX3d.enable = true;
     hardware.enableRedistributableFirmware = true;
 
     boot.initrd.availableKernelModules = [
@@ -56,12 +60,10 @@ in
     boot.initrd.kernelModules = [ "amdgpu" ];
 
     boot.kernelModules = [
-      "kvm-amd"
       "nct6683"
     ];
 
     boot.extraModprobeConfig = ''
-      options kvm_amd nested=1
       options nct6683 force=1
     '';
 
@@ -72,9 +74,6 @@ in
       "loglevel=5"
       "systemd.show_status=auto"
       "transparent_hugepage=madvise"
-      "amd_pstate=active"
-      "amd_iommu=on"
-      "iommu=pt"
       "amdgpu.noretry=0"
       "amdgpu.cwsr_enable=1"
       "amdgpu.gpu_recovery=1"
@@ -102,8 +101,14 @@ in
 
     boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
-    # Allow unprivileged perf profiling (used by mkts-profile@)
-    boot.kernel.sysctl."kernel.perf_event_paranoid" = 1;
+    zramSwap.memoryPercent = 100;
+
+    boot.kernel.sysctl = {
+      # Allow unprivileged perf profiling (used by mkts-profile@)
+      "kernel.perf_event_paranoid" = 1;
+      # Favor zstd-compressed ZRAM swap over dropping file page cache
+      "vm.swappiness" = 100;
+    };
 
     environment.systemPackages = with pkgs; [
       lm_sensors
@@ -115,10 +120,6 @@ in
       usbutils
       dmidecode
       i2c-tools
-      ryzenadj
-      linuxPackages_7_3.cpupower
-      linuxPackages_7_3.turbostat
-      linuxPackages_7_3.perf
       zstd
       stress-ng
       sysbench
