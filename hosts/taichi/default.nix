@@ -51,6 +51,6 @@
   home-manager = {
     useGlobalPkgs = true;
     useUserPackages = true;
-    users.brian = import ../../home/server.nix;
+    users.brian = import ../../home/taichi.nix;
   };
 }

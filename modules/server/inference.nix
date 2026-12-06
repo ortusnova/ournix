@@ -48,6 +48,7 @@ in
       spirv-headers
       vulkan-headers
       python314
+      python314Packages.huggingface-hub
       uv
     ])
     ++ map mkRocmWrapper [

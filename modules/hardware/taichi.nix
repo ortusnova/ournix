@@ -102,6 +102,9 @@ in
 
     boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
+    # Allow unprivileged perf profiling (used by mkts-profile@)
+    boot.kernel.sysctl."kernel.perf_event_paranoid" = 1;
+
     environment.systemPackages = with pkgs; [
       lm_sensors
       nvtopPackages.amd
@@ -113,6 +116,10 @@ in
       dmidecode
       i2c-tools
       ryzenadj
+      linuxPackages_7_3.cpupower
+      linuxPackages_7_3.turbostat
+      linuxPackages_7_3.perf
+      zstd
       stress-ng
       sysbench
       smartmontools
