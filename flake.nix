@@ -29,12 +29,21 @@
       url = "git+file:///home/brian/dev/kde-task-manager";
       flake = false;
     };
+
+    radiance = {
+      url = "git+https://codeberg.org/StillDeadcode/radiance.git?rev=9daa52a91e309dd98982d2e9cb3209eae2bbc734";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, plasma-manager, disko, kde-kwin, kde-task-manager, ... }:
+  outputs = { self, nixpkgs, home-manager, plasma-manager, disko, kde-kwin, kde-task-manager, radiance, ... }:
     let
       system = "x86_64-linux";
-      specialArgs = { inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager; };
+      pkgs = import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
+      specialArgs = { inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance; };
     in
     {
       nixosConfigurations = {
@@ -57,6 +66,9 @@
       packages.${system} = {
         iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
         default = self.packages.${system}.iso;
+        radiance = pkgs.callPackage ./pkgs/radiance.nix {
+          radianceSrc = radiance;
+        };
       };
     };
 }
