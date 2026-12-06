@@ -1,6 +1,10 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, kde-kwin, kde-task-manager, ... }:
 
 {
+  nixpkgs.overlays = [
+    (import ../../overlays/kde-patches.nix { inherit kde-kwin kde-task-manager; })
+  ];
+
   services.xserver.enable = true;
 
   services.displayManager.sddm = {

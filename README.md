@@ -42,3 +42,11 @@ Default VM login user is `brian` with initial password `changeme` (change immedi
 
 - **Unfree CUDA (`hardware.thinkpadP1.cuda.enable`):** Defaults to `false` for fast binary-cached ISO builds (uses `ollama-vulkan` + `llama-cpp`, while keeping `nvidia-open`, PRIME offload, RTD3, and `nvidia-smi` enabled). Set to `true` on bare-metal P1 or when using a CUDA binary cache to switch to `ollama-cuda`, `llama-cpp-cuda`, and `cudaPackages.cudatoolkit`.
 - **DisplayLink (`hardware.thinkpadP1.displaylink.enable`):** Defaults to `false` because `pkgs.displaylink` in nixpkgs uses `requireFile` (`displaylink-630.zip`).
+
+## Custom KDE Patches
+
+`overlays/kde-patches.nix` applies the patches from `~/dev/kde-kwin` and `~/dev/kde-task-manager` via `kdePackages.overrideScope` with zero fuzz (`-F0`) on top of NixOS 26.11's `kwin` and `plasma-desktop` (`6.8.4`). To pick up new commits from those repos:
+
+```bash
+nix flake update kde-kwin kde-task-manager
+```

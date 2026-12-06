@@ -4,6 +4,8 @@
   home-manager,
   plasma-manager,
   disko,
+  kde-kwin,
+  kde-task-manager,
   lib,
   pkgs,
   modulesPath,
@@ -102,6 +104,8 @@ in
       home-manager.outPath
       plasma-manager.outPath
       disko.outPath
+      kde-kwin.outPath
+      kde-task-manager.outPath
     ];
   };
 

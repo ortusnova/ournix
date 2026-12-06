@@ -41,6 +41,38 @@
         "type": "github"
       }
     },
+    "kde-kwin": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796131695,
+        "narHash": "sha256-kAFX6zo31GNWpSByXm+4zF2yDM84eunimhuB6iOZ7G4=",
+        "ref": "refs/heads/main",
+        "rev": "02a3de41b2d70e25af6ed63d9e0205d2a44debb3",
+        "revCount": 22,
+        "type": "git",
+        "url": "file:///home/brian/dev/kde-kwin"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/brian/dev/kde-kwin"
+      }
+    },
+    "kde-task-manager": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796131353,
+        "narHash": "sha256-T3cSk369pURQ+Pox7qXBDG0aE36M84jsO7HKsxqsSLA=",
+        "ref": "refs/heads/master",
+        "rev": "2520db46b0a7a5952bd0cd51dfc60a8b28a5e223",
+        "revCount": 23,
+        "type": "git",
+        "url": "file:///home/brian/dev/kde-task-manager"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/brian/dev/kde-task-manager"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796288735,
@@ -84,6 +116,8 @@
       "inputs": {
         "disko": "disko",
         "home-manager": "home-manager",
+        "kde-kwin": "kde-kwin",
+        "kde-task-manager": "kde-task-manager",
         "nixpkgs": "nixpkgs",
         "plasma-manager": "plasma-manager"
       }

@@ -19,12 +19,22 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    kde-kwin = {
+      url = "git+file:///home/brian/dev/kde-kwin";
+      flake = false;
+    };
+
+    kde-task-manager = {
+      url = "git+file:///home/brian/dev/kde-task-manager";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, plasma-manager, disko, ... }:
+  outputs = { self, nixpkgs, home-manager, plasma-manager, disko, kde-kwin, kde-task-manager, ... }:
     let
       system = "x86_64-linux";
-      specialArgs = { inherit self nixpkgs home-manager plasma-manager disko; };
+      specialArgs = { inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager; };
     in
     {
       nixosConfigurations = {
