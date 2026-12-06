@@ -1,5 +1,5 @@
 {
-  description = "NixOS 26.11 (Zokor) desktop ISO and workstation flake for ThinkPad P1 Gen 7";
+  description = "NixOS 26.11 (Zokor) desktop & server flake for ThinkPad P1 Gen 7 and Taichi inference server";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
@@ -61,10 +61,26 @@
             ./hosts/p1-vm
           ];
         };
+
+        taichi = nixpkgs.lib.nixosSystem {
+          inherit system specialArgs;
+          modules = [
+            disko.nixosModules.disko
+            ./hosts/taichi
+          ];
+        };
+
+        taichi-iso = nixpkgs.lib.nixosSystem {
+          inherit system specialArgs;
+          modules = [
+            ./hosts/taichi-iso
+          ];
+        };
       };
 
       packages.${system} = {
         iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
+        taichi-iso = self.nixosConfigurations.taichi-iso.config.system.build.isoImage;
         default = self.packages.${system}.iso;
         radiance = pkgs.callPackage ./pkgs/radiance.nix {
           radianceSrc = radiance;
