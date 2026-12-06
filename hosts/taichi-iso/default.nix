@@ -148,6 +148,7 @@ in
 
   isoImage = {
     squashfsCompression = "lz4";
+    forceTextMode = true;
     volumeID = "NIXOS_TAICHI_2611";
 
     # Bake full offline taichi closure + flake inputs into the ISO

@@ -53,6 +53,8 @@ in
       "atlantic"
     ];
 
+    boot.initrd.kernelModules = [ "amdgpu" ];
+
     boot.kernelModules = [
       "kvm-amd"
       "nct6683"
@@ -66,6 +68,9 @@ in
     boot.kernelParams = [
       "console=ttyS0,115200n8"
       "console=tty0"
+      "video=1920x1080"
+      "loglevel=5"
+      "systemd.show_status=auto"
       "transparent_hugepage=madvise"
       "amd_pstate=active"
       "amd_iommu=on"
