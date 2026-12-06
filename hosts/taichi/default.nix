@@ -6,6 +6,7 @@
     ../../modules/core
     ../../modules/hardware/taichi.nix
     ../../modules/server
+    ../../modules/homelab
     home-manager.nixosModules.home-manager
   ];
 
@@ -19,6 +20,9 @@
   boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
 
   hardware.taichi.enable = true;
+
+  homelab.devHost.enable = true;
+  homelab.ciRunner.enable = true;
 
   users.users.brian = {
     isNormalUser = true;

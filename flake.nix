@@ -34,16 +34,21 @@
       url = "git+https://codeberg.org/StillDeadcode/radiance.git?rev=9daa52a91e309dd98982d2e9cb3209eae2bbc734";
       flake = false;
     };
+
+    homelab = {
+      url = "git+file:///home/brian/dev/homelab?ref=master";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, plasma-manager, disko, kde-kwin, kde-task-manager, radiance, ... }:
+  outputs = { self, nixpkgs, home-manager, plasma-manager, disko, kde-kwin, kde-task-manager, radiance, homelab, ... }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs {
         inherit system;
         config.allowUnfree = true;
       };
-      specialArgs = { inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance; };
+      specialArgs = { inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance homelab; };
     in
     {
       nixosConfigurations = {
@@ -85,6 +90,7 @@
         radiance = pkgs.callPackage ./pkgs/radiance.nix {
           radianceSrc = radiance;
         };
+        smolvm = pkgs.callPackage ./pkgs/smolvm.nix { };
       };
     };
 }
