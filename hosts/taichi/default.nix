@@ -23,6 +23,7 @@
 
   homelab.devHost.enable = true;
   homelab.ciRunner.enable = true;
+  homelab.fleetBackup.enable = true;
 
   users.users.brian = {
     isNormalUser = true;
