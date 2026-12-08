@@ -2,7 +2,35 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
-  import type { BlueprintResponse, BlueprintSpec, Catalog, ValidationResponse } from '$lib/types';
+  import type {
+    BlueprintResponse,
+    BlueprintSpec,
+    Catalog,
+    PlatformFamily,
+    PlatformUnit,
+    ValidationResponse
+  } from '$lib/types';
+
+  const FAMILY_META: { id: PlatformFamily; label: string; subtitle: string; defaultPlatform: string }[] = [
+    {
+      id: 'amd64',
+      label: 'amd64 (x86_64)',
+      subtitle: 'PCs, servers, ThinkPads & x86_64 VMs',
+      defaultPlatform: 'x86_64-systemd-boot'
+    },
+    {
+      id: 'aarch64',
+      label: 'aarch64 (ARM64)',
+      subtitle: 'Generic ARM64 UEFI servers, SBCs & KVM VMs',
+      defaultPlatform: 'aarch64-systemd-boot'
+    },
+    {
+      id: 'apple-silicon',
+      label: 'Apple Silicon',
+      subtitle: 'M1/M2/M3/M4 Macs (Asahi m1n1 -> U-Boot)',
+      defaultPlatform: 'apple-silicon'
+    }
+  ];
 
   let catalog = $state<Catalog | null>(null);
   let bpName = $state('My Ournix Workstation');
@@ -24,6 +52,83 @@
   let validation = $state<ValidationResponse | null>(null);
   let saving = $state(false);
   let errorMsg = $state<string | null>(null);
+
+  const selectedPlatform = $derived<PlatformUnit | null>(
+    catalog?.platforms.find((p) => p.id === spec.platform) ?? null
+  );
+
+  const selectedFamily = $derived<PlatformFamily>(selectedPlatform?.family ?? 'amd64');
+  const targetSystem = $derived<string>(selectedPlatform?.system ?? 'x86_64-linux');
+
+  function supportsCurrentSystem(unit: { platforms?: string[] }): boolean {
+    if (!unit.platforms || unit.platforms.length === 0) return true;
+    return unit.platforms.includes(targetSystem);
+  }
+
+  const familyPlatforms = $derived(
+    (catalog?.platforms ?? []).filter((p) => p.family === selectedFamily)
+  );
+  const compatibleProfiles = $derived((catalog?.profiles ?? []).filter(supportsCurrentSystem));
+  const compatibleArt = $derived((catalog?.art ?? []).filter(supportsCurrentSystem));
+  const compatibleCompute = $derived((catalog?.compute ?? []).filter(supportsCurrentSystem));
+  const compatibleModules = $derived((catalog?.modules ?? []).filter(supportsCurrentSystem));
+  const compatibleMachines = $derived((catalog?.machines ?? []).filter(supportsCurrentSystem));
+  const compatibleDiskLayouts = $derived((catalog?.diskLayouts ?? []).filter(supportsCurrentSystem));
+
+  function pruneIncompatibleForSystem(nextSystem: string) {
+    if (!catalog) return;
+    const ok = (u: { platforms?: string[] }) =>
+      !u.platforms || u.platforms.length === 0 || u.platforms.includes(nextSystem);
+
+    spec.compute = spec.compute.filter((id) => {
+      const unit = catalog!.compute.find((c) => c.id === id);
+      return unit ? ok(unit) : false;
+    });
+    spec.modules = spec.modules.filter((id) => {
+      const unit = catalog!.modules.find((m) => m.id === id);
+      return unit ? ok(unit) : false;
+    });
+    spec.quirks = spec.quirks.filter((id) => {
+      const unit = catalog!.quirks.find((q) => q.id === id);
+      return unit ? ok(unit) : false;
+    });
+    if (spec.machine) {
+      const m = catalog.machines.find((x) => x.id === spec.machine);
+      if (!m || !ok(m)) spec.machine = null;
+    }
+    const curProf = catalog.profiles.find((p) => p.id === spec.profile);
+    if (!curProf || !ok(curProf)) {
+      const fallback = catalog.profiles.find(ok);
+      if (fallback) spec.profile = fallback.id;
+    }
+    if (spec.art && !spec.tier1ArtId) {
+      const curArt = catalog.art.find((a) => a.id === spec.art);
+      if (!curArt || !ok(curArt)) {
+        const fallback = catalog.art.find(ok);
+        spec.art = fallback ? fallback.id : null;
+      }
+    }
+    const curDl = catalog.diskLayouts.find((d) => d.id === spec.diskLayout);
+    if (!curDl || !ok(curDl)) {
+      const fallback = catalog.diskLayouts.find(ok);
+      if (fallback) spec.diskLayout = fallback.id;
+    }
+  }
+
+  function selectPlatformFamily(family: PlatformFamily) {
+    const meta = FAMILY_META.find((f) => f.id === family);
+    const nextPlat =
+      catalog?.platforms.find((p) => p.id === meta?.defaultPlatform) ??
+      catalog?.platforms.find((p) => p.family === family);
+    if (nextPlat) {
+      spec.platform = nextPlat.id;
+      pruneIncompatibleForSystem(nextPlat.system);
+      if (family === 'apple-silicon' && !spec.machine) {
+        spec.machine = 'apple-silicon-mac';
+      }
+      revalidate();
+    }
+  }
 
   async function revalidate() {
     const res = await fetch('/api/validate', {
@@ -80,7 +185,7 @@
           name: bpName,
           description: bpDescription,
           author: bpAuthor,
-          tags: [spec.profile, ...(spec.compute ?? [])],
+          tags: [selectedFamily, spec.profile, ...(spec.compute ?? [])],
           isPublic: true,
           spec
         })
@@ -102,14 +207,17 @@
 
 <h1>Multi-Axis Composer</h1>
 <p class="muted">
-  Combine an architectural Profile, Desktop Art Pack, Capability Modules, Compute Stack, and Disk
-  Layout. Hardware quirks are auto-detected at boot on the Live ISO (or pre-selected here).
+  Target <strong>amd64</strong>, <strong>aarch64</strong>, or <strong>Apple Silicon</strong> as a
+  first-class platform, then combine Profile, Desktop Art Pack, Capability Modules, Compute Stack,
+  and Disk Layout.
 </p>
 
 {#if validation}
   <div class="card status-bar" class:invalid={!validation.valid}>
     <div>
       <strong>{validation.valid ? 'Configuration Valid' : 'Validation Errors'}</strong>
+      <span class="badge" style="margin-left: 0.5rem;">{validation.platformFamily}</span>
+      <span class="badge">{validation.system}</span>
       {#if !validation.valid}
         <span style="color: var(--red); margin-left: 0.75rem;">{validation.errors.join(' · ')}</span>
       {/if}
@@ -128,9 +236,77 @@
 {/if}
 
 {#if catalog}
+  <div class="card" style="margin-top: 1rem;">
+    <h3>1. Target Platform (amd64 / aarch64 / apple-silicon)</h3>
+    <div class="family-grid">
+      {#each FAMILY_META as fam}
+        <button
+          type="button"
+          class="family-card"
+          class:selected={selectedFamily === fam.id}
+          onclick={() => selectPlatformFamily(fam.id)}
+        >
+          <strong>{fam.label}</strong>
+          <span class="muted small">{fam.subtitle}</span>
+        </button>
+      {/each}
+    </div>
+
+    <div class="grid grid-3" style="margin-top: 0.85rem;">
+      <label class="field">
+        <span>Platform Bootloader Preset</span>
+        <select
+          bind:value={spec.platform}
+          onchange={() => {
+            if (selectedPlatform) pruneIncompatibleForSystem(selectedPlatform.system);
+            revalidate();
+          }}
+        >
+          {#each familyPlatforms as p}
+            <option value={p.id}>{p.name}</option>
+          {/each}
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Disk Layout ({targetSystem})</span>
+        <select bind:value={spec.diskLayout} onchange={revalidate}>
+          {#each compatibleDiskLayouts as dl}
+            <option value={dl.id}>{dl.name}</option>
+          {/each}
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Machine Profile ({targetSystem})</span>
+        <select
+          value={spec.machine ?? ''}
+          onchange={(e) => {
+            const val = (e.currentTarget as HTMLSelectElement).value;
+            spec.machine = val === '' ? null : val;
+            revalidate();
+          }}
+        >
+          <option value="">Auto-detect on Live ISO</option>
+          {#each compatibleMachines as m}
+            <option value={m.id}>{m.name}</option>
+          {/each}
+        </select>
+      </label>
+    </div>
+
+    {#if selectedPlatform && selectedPlatform.allowAutoInstall === false}
+      <div class="callout-warn">
+        <strong>Apple Silicon Partition Safety:</strong> Unattended whole-disk auto-partitioning is
+        disabled for <code>{selectedPlatform.id}</code> to protect macOS, <code>m1n1</code>, U-Boot,
+        and recovery partitions. Generate the flake and install into a prepared Asahi partition.
+      </div>
+    {/if}
+  </div>
+
   <div class="grid grid-2" style="margin-top: 1rem;">
     <div class="card">
-      <h3>1. Blueprint Metadata</h3>
+      <h3>2. Blueprint Metadata</h3>
       <label class="field">
         <span>Name</span>
         <input type="text" bind:value={bpName} />
@@ -146,9 +322,9 @@
     </div>
 
     <div class="card">
-      <h3>2. Use-Case Profile</h3>
+      <h3>3. Use-Case Profile</h3>
       <div class="stack">
-        {#each catalog.profiles as prof}
+        {#each compatibleProfiles as prof}
           <label class="option-row" class:selected={spec.profile === prof.id}>
             <input
               type="radio"
@@ -171,9 +347,9 @@
     </div>
 
     <div class="card">
-      <h3>3. Desktop Art Pack (DE + Apps + Theme)</h3>
+      <h3>4. Desktop Art Pack (DE + Apps + Theme)</h3>
       <div class="stack">
-        {#each catalog.art as art}
+        {#each compatibleArt as art}
           <label class="option-row" class:selected={spec.art === art.id && !spec.tier1ArtId}>
             <input
               type="radio"
@@ -220,9 +396,9 @@
     </div>
 
     <div class="card">
-      <h3>4. GPU Compute Stacks</h3>
+      <h3>5. GPU Compute Stacks ({targetSystem})</h3>
       <div class="stack">
-        {#each catalog.compute as c}
+        {#each compatibleCompute as c}
           <label class="option-row" class:selected={spec.compute.includes(c.id)}>
             <input
               type="checkbox"
@@ -244,10 +420,10 @@
       </div>
     </div>
 
-    <div class="card">
-      <h3>5. Extra Capability Modules</h3>
-      <div class="stack">
-        {#each catalog.modules as mod}
+    <div class="card" style="grid-column: 1 / -1;">
+      <h3>6. Extra Capability Modules ({targetSystem})</h3>
+      <div class="grid grid-2">
+        {#each compatibleModules as mod}
           {@const fromProfile = validation?.effectiveModules.includes(mod.id) && !spec.modules.includes(mod.id)}
           <label class="option-row" class:selected={spec.modules.includes(mod.id) || fromProfile}>
             <input
@@ -269,44 +445,6 @@
         {/each}
       </div>
     </div>
-
-    <div class="card">
-      <h3>6. Platform, Machine & Disk Layout</h3>
-      <label class="field">
-        <span>Platform Bootloader</span>
-        <select bind:value={spec.platform} onchange={revalidate}>
-          {#each catalog.platforms as p}
-            <option value={p.id}>{p.name}</option>
-          {/each}
-        </select>
-      </label>
-
-      <label class="field">
-        <span>Disk Layout</span>
-        <select bind:value={spec.diskLayout} onchange={revalidate}>
-          {#each catalog.diskLayouts as dl}
-            <option value={dl.id}>{dl.name}</option>
-          {/each}
-        </select>
-      </label>
-
-      <label class="field">
-        <span>Machine Profile (leave Auto for Live ISO hardware detection)</span>
-        <select
-          value={spec.machine ?? ''}
-          onchange={(e) => {
-            const val = (e.currentTarget as HTMLSelectElement).value;
-            spec.machine = val === '' ? null : val;
-            revalidate();
-          }}
-        >
-          <option value="">Auto-detect on Live ISO</option>
-          {#each catalog.machines as m}
-            <option value={m.id}>{m.name}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
   </div>
 {/if}
 
@@ -325,6 +463,36 @@
   }
   .status-bar.invalid {
     border-color: var(--red);
+  }
+  .family-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.65rem;
+  }
+  .family-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #101521;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .family-card.selected {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.12);
+  }
+  .callout-warn {
+    margin-top: 0.4rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 8px;
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    background: rgba(250, 204, 21, 0.08);
+    font-size: 0.86rem;
   }
   .field {
     display: flex;

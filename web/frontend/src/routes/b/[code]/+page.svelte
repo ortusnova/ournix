@@ -4,14 +4,22 @@
   let { data }: { data: { blueprint: BlueprintResponse } } = $props();
   const bp = $derived(data.blueprint);
 
+  const installCmd = $derived(
+    bp.validation.allowAutoInstall
+      ? `sudo ournix install --blueprint ${bp.shortCode} --yes`
+      : `ournix generate --blueprint ${bp.shortCode} --output /mnt/etc/nixos`
+  );
+
   function copyCmd() {
-    navigator.clipboard?.writeText(`sudo ournix install --blueprint ${bp.shortCode} --yes`);
+    navigator.clipboard?.writeText(installCmd);
   }
 </script>
 
 <div class="card hero-bp">
   <div class="row-between">
     <div>
+      <span class="badge">{bp.validation.platformFamily}</span>
+      <span class="badge">{bp.validation.system}</span>
       <span class="badge badge-{bp.validation.cachePolicy}">{bp.validation.cachePolicy}</span>
       <h1 style="margin: 0.45rem 0 0.25rem;">{bp.name}</h1>
       <p class="muted">{bp.description || 'Shared Ournix Blueprint'} · by {bp.author}</p>
@@ -23,18 +31,24 @@
   </div>
 
   <div class="install-box">
-    <pre class="codebox" style="margin: 0; flex: 1;">sudo ournix install --blueprint {bp.shortCode} --yes</pre>
+    <pre class="codebox" style="margin: 0; flex: 1;">{installCmd}</pre>
     <button class="btn" onclick={copyCmd}>Copy Command</button>
     <a class="btn btn-primary" href="/compose?fork={bp.shortCode}">Remix in Composer</a>
     <a class="btn" href="/api/blueprints/{bp.shortCode}/flake.nix" download="{bp.shortCode}-flake.nix">Download flake.nix</a>
   </div>
+  {#if !bp.validation.allowAutoInstall}
+    <p class="muted small" style="margin-top: 0.65rem;">
+      Note: <code>{bp.spec.platform}</code> disables destructive auto-partitioning to preserve macOS / Asahi
+      <code>m1n1</code> &amp; U-Boot partitions. Generate the flake and install into your prepared partition.
+    </p>
+  {/if}
 </div>
 
 <div class="grid grid-2" style="margin-top: 1.25rem;">
   <div class="card">
     <h3>Resolved Axes</h3>
     <ul class="axis-list">
-      <li><strong>Platform:</strong> <code>{bp.spec.platform}</code></li>
+      <li><strong>Platform:</strong> <code>{bp.spec.platform}</code> ({bp.validation.platformFamily} · <code>{bp.validation.system}</code>)</li>
       <li><strong>Profile:</strong> <code>{bp.spec.profile}</code></li>
       <li><strong>Art Pack:</strong> <code>{bp.spec.tier1ArtId ?? bp.spec.art ?? 'none'}</code></li>
       <li><strong>Machine:</strong> <code>{bp.spec.machine ?? 'auto-detect on live ISO'}</code></li>

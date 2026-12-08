@@ -24,25 +24,36 @@
   );
 </script>
 
-<h1>Download Ournix Generic Live ISO</h1>
+<h1>Download Ournix Generic Live ISOs</h1>
 <p class="muted">
-  One minimal live installer ISO boots on arbitrary hardware, runs the Rust hardware scanner &
-  wizard, and pulls your exact chosen Blueprint closure from our binary cache.
+  Minimal multi-arch live installer ISOs for <strong>amd64</strong> (<code>x86_64-linux</code>) and
+  <strong>aarch64</strong> (<code>aarch64-linux</code>) run the Rust hardware scanner &amp; wizard
+  and pull your exact Blueprint closure from the binary cache. On <strong>Apple Silicon</strong>,
+  prepare the Asahi <code>m1n1</code> + U-Boot partition first and install via the generated flake.
 </p>
 
 <section style="margin-top: 1.25rem;">
   <h2>Available ISOs</h2>
   {#if isos.length === 0}
     <div class="card muted">
-      No built ISOs found in <code>OURNIX_ISO_DIR</code> yet. Build one with
-      <code>nix build .#generic-iso</code>.
+      No built ISOs found in <code>OURNIX_ISO_DIR</code> yet. Build per-platform ISOs with:
+      <pre class="codebox" style="margin-top: 0.65rem;">nix build .#packages.x86_64-linux.generic-iso
+nix build .#packages.aarch64-linux.generic-iso</pre>
     </div>
   {:else}
     <div class="grid grid-2">
       {#each isos as iso}
         <div class="card">
-          <strong>{iso.filename}</strong>
-          <p class="muted small">{formatSize(iso.sizeBytes)} · SHA256: <code>{iso.sha256.slice(0, 16)}...</code></p>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+            <strong>{iso.filename}</strong>
+            {#if iso.platformFamily}
+              <span class="badge">{iso.platformFamily}</span>
+            {/if}
+          </div>
+          <p class="muted small">
+            {iso.arch ? `${iso.arch} · ` : ''}{formatSize(iso.sizeBytes)} · SHA256:
+            <code>{iso.sha256.slice(0, 16)}...</code>
+          </p>
           <a class="btn btn-primary" href={iso.downloadUrl}>Download ISO</a>
         </div>
       {/each}

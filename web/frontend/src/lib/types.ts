@@ -1,4 +1,5 @@
 export type CachePolicy = 'nixos-cache' | 'homelab-cache' | 'local-build';
+export type PlatformFamily = 'amd64' | 'aarch64' | 'apple-silicon';
 
 export interface QuirkUnit {
   id: string;
@@ -6,6 +7,7 @@ export interface QuirkUnit {
   description: string;
   author: string;
   tags: string[];
+  platforms?: string[];
   cachePolicy: CachePolicy;
   safety: string;
   rationale: string;
@@ -15,6 +17,8 @@ export interface QuirkUnit {
     usbIds: string[];
     cpuModelRegex: string | null;
     chassisTypes: number[];
+    dmiVendor?: string | null;
+    deviceTreePrefix?: string | null;
   };
 }
 
@@ -23,6 +27,7 @@ export interface MachineUnit {
   name: string;
   description: string;
   tags: string[];
+  platforms?: string[];
   cachePolicy: CachePolicy;
   isGeneric: boolean;
   quirks: string[];
@@ -34,6 +39,7 @@ export interface MachineUnit {
       boardNamePattern: string | null;
       chassisTypes: number[];
     };
+    deviceTreePrefix?: string | null;
   };
 }
 
@@ -41,6 +47,12 @@ export interface PlatformUnit {
   id: string;
   name: string;
   description: string;
+  family: PlatformFamily;
+  arch: string;
+  system: string;
+  platforms?: string[];
+  allowAutoInstall?: boolean;
+  console?: string;
   bootloader: string;
   cachePolicy: CachePolicy;
 }
@@ -49,6 +61,7 @@ export interface ComputeUnit {
   id: string;
   name: string;
   description: string;
+  platforms?: string[];
   vendor: string;
   api: string;
   cachePolicy: CachePolicy;
@@ -60,6 +73,7 @@ export interface ModuleUnit {
   name: string;
   description: string;
   category: string;
+  platforms?: string[];
   cachePolicy: CachePolicy;
   requires: string[];
   conflicts: string[];
@@ -69,6 +83,7 @@ export interface ProfileUnit {
   id: string;
   name: string;
   description: string;
+  platforms?: string[];
   cachePolicy: CachePolicy;
   modules: string[];
   defaultArt: string | null;
@@ -80,6 +95,7 @@ export interface ArtUnit {
   name: string;
   description: string;
   author: string;
+  platforms?: string[];
   desktop: string;
   cachePolicy: CachePolicy;
   tier?: number;
@@ -96,6 +112,7 @@ export interface DiskLayoutUnit {
   id: string;
   name: string;
   description: string;
+  platforms?: string[];
   mode: string;
   bootloaders: string[];
   roles: { name: string; descriptor: string }[];
@@ -146,6 +163,9 @@ export interface ValidationResponse {
   effectiveModules: string[];
   effectiveQuirks: string[];
   cachePolicy: CachePolicy;
+  system: string;
+  platformFamily: PlatformFamily;
+  allowAutoInstall: boolean;
 }
 
 export interface BlueprintResponse {
@@ -166,6 +186,8 @@ export interface BlueprintResponse {
 
 export interface IsoEntry {
   filename: string;
+  arch?: string;
+  platformFamily?: PlatformFamily;
   sizeBytes: number;
   sha256: string;
   downloadUrl: string;
