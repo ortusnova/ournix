@@ -144,8 +144,8 @@ start_stack() {
   if [[ -f "${PID_DIR}/cache.pid" ]] && kill -0 "$(cat "${PID_DIR}/cache.pid")" 2>/dev/null; then
     echo "Binary cache already running on 127.0.0.1:${CACHE_PORT}"
   else
-    python3 -m http.server "${CACHE_PORT}" --bind 127.0.0.1 --directory "${CACHE_DIR}" \
-      >"${CACHE_DIR}/cache-http.log" 2>&1 &
+    setsid python3 -m http.server "${CACHE_PORT}" --bind 127.0.0.1 --directory "${CACHE_DIR}" \
+      </dev/null >"${CACHE_DIR}/cache-http.log" 2>&1 &
     echo $! > "${PID_DIR}/cache.pid"
     echo "Started binary cache on http://127.0.0.1:${CACHE_PORT}"
   fi
@@ -156,15 +156,14 @@ start_stack() {
   else
     local pubkey=""
     [[ -f "${PUB_KEY}" ]] && pubkey="$(cat "${PUB_KEY}")"
-    (
-      cd "${REPO_ROOT}/web/backend"
+    setsid env \
       OURNIX_CATALOG_PATH="${CATALOG_JSON}" \
       OURNIX_ISO_DIR="${ISO_DIR}" \
       OURNIX_CACHE_URL="http://127.0.0.1:${CACHE_PORT}" \
       OURNIX_CACHE_PUBKEY="${pubkey}" \
-      uv run uvicorn ournix_api.main:app --host 127.0.0.1 --port "${API_PORT}" \
-        >"${CACHE_DIR}/api.log" 2>&1
-    ) &
+      uv run --offline --directory "${REPO_ROOT}/web/backend" \
+      uvicorn ournix_api.main:app --host 127.0.0.1 --port "${API_PORT}" \
+      </dev/null >"${CACHE_DIR}/api.log" 2>&1 &
     echo $! > "${PID_DIR}/api.pid"
     echo "Started FastAPI on http://127.0.0.1:${API_PORT}"
   fi
@@ -177,11 +176,12 @@ start_stack() {
   if [[ -f "${PID_DIR}/web.pid" ]] && kill -0 "$(cat "${PID_DIR}/web.pid")" 2>/dev/null; then
     echo "SvelteKit already running on 127.0.0.1:${WEB_PORT}"
   else
-    (
-      cd "${REPO_ROOT}/web/frontend"
-      HOST=127.0.0.1 PORT="${WEB_PORT}" OURNIX_BACKEND_URL="http://127.0.0.1:${API_PORT}" \
-        node build >"${CACHE_DIR}/web.log" 2>&1
-    ) &
+    setsid env \
+      HOST=127.0.0.1 \
+      PORT="${WEB_PORT}" \
+      OURNIX_BACKEND_URL="http://127.0.0.1:${API_PORT}" \
+      node "${REPO_ROOT}/web/frontend/build" \
+      </dev/null >"${CACHE_DIR}/web.log" 2>&1 &
     echo $! > "${PID_DIR}/web.pid"
     echo "Started SvelteKit on http://127.0.0.1:${WEB_PORT}"
   fi
@@ -208,12 +208,12 @@ stop_pid() {
     local pid
     pid="$(cat "${pf}")"
     if kill -0 "${pid}" 2>/dev/null; then
-      kill "${pid}" 2>/dev/null || true
+      kill -- -"${pid}" 2>/dev/null || kill "${pid}" 2>/dev/null || true
       for _ in $(seq 10); do
         kill -0 "${pid}" 2>/dev/null || break
         sleep 0.2
       done
-      kill -9 "${pid}" 2>/dev/null || true
+      kill -9 -- -"${pid}" 2>/dev/null || kill -9 "${pid}" 2>/dev/null || true
     fi
     rm -f "${pf}"
     echo "Stopped ${name}"
