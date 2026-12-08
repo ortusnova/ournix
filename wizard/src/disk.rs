@@ -80,6 +80,14 @@ fn collect_by_id_map() -> HashMap<String, Vec<String>> {
     map
 }
 
+pub fn is_virtual_non_target_disk(name: &str) -> bool {
+    name.starts_with("zram")
+        || name.starts_with("loop")
+        || name.starts_with("ram")
+        || name.starts_with("sr")
+        || name.starts_with("fd")
+}
+
 pub fn detect_block_devices() -> Result<Vec<BlockDevice>> {
     let out = Command::new("lsblk")
         .args([
@@ -101,7 +109,7 @@ pub fn detect_block_devices() -> Result<Vec<BlockDevice>> {
 
     let mut devices = Vec::new();
     for d in parsed.blockdevices {
-        if d.dev_type != "disk" {
+        if d.dev_type != "disk" || is_virtual_non_target_disk(&d.name) {
             continue;
         }
         let canon = fs::canonicalize(&d.path)

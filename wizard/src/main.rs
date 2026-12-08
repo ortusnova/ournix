@@ -80,6 +80,8 @@ enum Commands {
         #[arg(long)]
         substituters_only: bool,
         #[arg(long)]
+        no_build: bool,
+        #[arg(long)]
         dry_run: bool,
         #[arg(long)]
         yes: bool,
@@ -233,6 +235,7 @@ fn main() -> Result<()> {
             substituters,
             trusted_public_keys,
             substituters_only,
+            no_build,
             dry_run,
             yes,
         }) => {
@@ -255,6 +258,7 @@ fn main() -> Result<()> {
                 substituters,
                 trusted_public_keys,
                 substituters_only,
+                no_build,
                 ..InstallOptions::default()
             };
             run_install(&cfg, &opts, |line| println!("{}", line))

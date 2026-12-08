@@ -1,5 +1,5 @@
 use ournix::catalog::{Blueprint, CachePolicy, Catalog, DiskRoleSpec, Tier1ArtSpec};
-use ournix::disk::{resolve_disk_roles, BlockDevice};
+use ournix::disk::{is_virtual_non_target_disk, resolve_disk_roles, BlockDevice};
 use ournix::generator::{render_flake_nix, write_generated_config, GenerateConfig};
 use ournix::hardware::{diff_quirks, match_hardware, DmiInfo, HardwareFacts, PciDevice};
 use ournix::installer::{run_install, InstallOptions};
@@ -178,6 +178,11 @@ fn test_disk_role_resolution() {
         DiskRoleSpec { name: "bulk".into(), descriptor: "NVMe".into() },
     ];
     assert!(resolve_disk_roles(&dup_roles, &devs, &HashMap::new()).is_err());
+
+    assert!(is_virtual_non_target_disk("zram0"));
+    assert!(is_virtual_non_target_disk("loop0"));
+    assert!(!is_virtual_non_target_disk("vda"));
+    assert!(!is_virtual_non_target_disk("nvme0n1"));
 }
 
 #[test]
@@ -226,10 +231,11 @@ fn test_flake_generation_and_dry_run_install() {
         substituters: vec!["http://10.0.2.2:8085".into()],
         trusted_public_keys: vec!["ournix-local-1:AAAA".into()],
         substituters_only: true,
+        no_build: true,
         ..Default::default()
     };
     run_install(&cfg, &opts, |l| logs.push(l.to_string())).unwrap();
-    assert!(logs.iter().any(|l| l.contains("disko --mode destroy,format,mount")));
+    assert!(logs.iter().any(|l| l.contains("disko --yes-wipe-all-disks --mode destroy,format,mount")));
     assert!(logs.iter().any(|l| l.contains("max-jobs = 0")));
 }
 

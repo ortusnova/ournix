@@ -27,12 +27,23 @@
     ];
   };
 
-  nixosModule = { lib, ... }: {
+  nixosModule = { lib, modulesPath, ... }: {
+    imports = [ "${modulesPath}/profiles/qemu-guest.nix" ];
     services.qemuGuest.enable = lib.mkDefault true;
     services.spice-vdagentd.enable = lib.mkDefault true;
+    boot.initrd.availableKernelModules = [
+      "virtio_pci"
+      "virtio_blk"
+      "virtio_scsi"
+      "virtio_net"
+      "ahci"
+      "xhci_pci"
+      "sd_mod"
+      "sr_mod"
+    ];
     boot.kernelParams = [
-      "console=ttyS0,115200n8"
       "console=tty0"
+      "console=ttyS0,115200n8"
     ];
   };
 }

@@ -215,12 +215,6 @@ let
             extra-trusted-public-keys = extraTrustedPublicKeys;
           };
 
-          # Pin nixpkgs in the ISO registry so offline/local evals stay deterministic
-          nix.registry.nixpkgs.to = {
-            type = "path";
-            path = "${nixpkgs.outPath}";
-          };
-
           services.openssh = {
             enable = true;
             settings = {
@@ -247,23 +241,23 @@ let
           environment.etc."ournix/catalog.json".source = catalogJsonPkg;
           environment.etc."ournix/api-url".text = apiUrl;
 
-          environment.systemPackages = with pkgs; [
+          environment.systemPackages = [
             wizardPkg
-            disko
-            nixos-install-tools
-            pciutils
-            usbutils
-            dmidecode
-            util-linux
-            gptfdisk
-            parted
-            btrfs-progs
-            xfsprogs
-            e2fsprogs
-            dosfstools
-            jq
-            curl
-            git
+            pkgs.disko
+            pkgs.nixos-install-tools
+            pkgs.pciutils
+            pkgs.usbutils
+            pkgs.dmidecode
+            pkgs.util-linux
+            pkgs.gptfdisk
+            pkgs.parted
+            pkgs.btrfs-progs
+            pkgs.xfsprogs
+            pkgs.e2fsprogs
+            pkgs.dosfstools
+            pkgs.jq
+            pkgs.curl
+            pkgs.git
           ];
 
           isoImage = {

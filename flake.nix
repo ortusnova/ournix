@@ -152,6 +152,14 @@
           wizardPkg = self.packages.${system}.ournix-wizard;
           catalogJsonPkg = catalogJson;
         };
+
+        # Automated QEMU E2E test ISO (same generic ISO + throwaway test SSH key)
+        ournix-e2e-iso = ournixLib.mkGenericIso {
+          inherit system;
+          wizardPkg = self.packages.${system}.ournix-wizard;
+          catalogJsonPkg = catalogJson;
+          sshAuthorizedKeys = [ (builtins.readFile ./scripts/e2e-test-key.pub) ];
+        };
       };
 
       packages.${system} = {
@@ -160,6 +168,7 @@
         iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
         taichi-iso = self.nixosConfigurations.taichi-iso.config.system.build.isoImage;
         generic-iso = self.nixosConfigurations.ournix-generic-iso.config.system.build.isoImage;
+        e2e-iso = self.nixosConfigurations.ournix-e2e-iso.config.system.build.isoImage;
         default = self.packages.${system}.iso;
         radiance = pkgs.callPackage ./pkgs/radiance.nix {
           radianceSrc = radiance;
