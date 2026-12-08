@@ -5,7 +5,7 @@
     name = "Minimal Terminal (Bullet-Train Zsh)";
     description = "Headless-friendly aesthetic: Oh-My-Zsh with Bullet-Train Powerline prompt, Neovim init.lua, Tmux mouse/history, fzf, and eza aliases.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "headless" "terminal" "zsh" "neovim" "tmux" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];

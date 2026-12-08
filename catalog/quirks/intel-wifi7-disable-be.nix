@@ -5,7 +5,7 @@
     name = "Intel Wi-Fi 7 (BE200/BE201) Stability Fix";
     description = "Disables 802.11be (Wi-Fi 7) in iwlwifi to prevent firmware crash loops and PCIe bus stalls on BE200/BE201.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "intel" "wifi" "iwlwifi" "be200" "stability" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

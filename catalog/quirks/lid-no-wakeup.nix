@@ -5,7 +5,7 @@
     name = "Disable ACPI Lid Wakeup (s2idle Laptops)";
     description = "Prevents PNP0C0D ACPI lid transitions from firing wake events on s2idle laptops that wake immediately when closed.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "acpi" "lid" "s2idle" "suspend" "laptop" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

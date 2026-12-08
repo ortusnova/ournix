@@ -5,7 +5,7 @@
     name = "Lenovo ThinkPad P1 Gen 7";
     description = "Intel Meteor Lake-P + NVIDIA RTX 3000 Ada hybrid workstation laptop with tuned power profiles, thinkfan, and eDP recovery.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "lenovo" "thinkpad" "laptop" "meteor-lake" "nvidia" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

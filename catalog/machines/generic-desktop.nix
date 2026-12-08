@@ -5,7 +5,7 @@
     name = "Generic Desktop / Workstation";
     description = "Fallback profile for desktop and tower chassis with redistributable firmware and hardware graphics support.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "generic" "desktop" "workstation" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];

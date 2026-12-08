@@ -5,7 +5,7 @@
     name = "Arches 3-Column Plasma";
     description = "KDE Plasma 6.8 Wayland with 3-column KWin tiling, top panel, BreezeLight/Dark mix, GreenOnBlack Konsole, and custom KWin/TaskManager patches.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "kde" "plasma6" "wayland" "tiling" "patched" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

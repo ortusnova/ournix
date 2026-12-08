@@ -5,7 +5,7 @@
     name = "Taichi Dual-Boot (4G EFI + 100G Btrfs + 100G Talos + XFS /home)";
     description = "Production dual-boot layout reserving 100 GiB GPT PARTLABELs (META/STATE/EPHEMERAL) for Talos Linux alongside btrfs / and XFS /home.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "btrfs" "xfs" "talos" "dual-boot" "taichi" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

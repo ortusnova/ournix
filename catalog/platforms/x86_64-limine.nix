@@ -5,7 +5,7 @@
     name = "x86_64 UEFI/BIOS (Limine)";
     description = "x86_64 platform using the Limine bootloader (UEFI + BIOS fallback) and Linux 7.3.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "x86_64" "uefi" "bios" "limine" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

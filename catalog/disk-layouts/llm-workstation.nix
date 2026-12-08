@@ -5,7 +5,7 @@
     name = "LLM Workstation (NVMe OS + Bulk SATA Models)";
     description = "Asymmetric two-disk layout: NVMe btrfs / + ext4 /home, and bulk SATA ext4 /opt/models for zero-fragmentation mmap model weights.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "nvme" "sata" "multi-disk" "ai" "models" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

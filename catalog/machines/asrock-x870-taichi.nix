@@ -5,7 +5,7 @@
     name = "ASRock X870 Taichi Creator";
     description = "Ryzen 9 9950X3D + Radeon AI PRO R9700 (gfx1201) workstation/inference host with nct6683 sensors, ROCm env, and ZRAM tuning.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "asrock" "amd" "x3d" "rocm" "gfx1201" "server" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

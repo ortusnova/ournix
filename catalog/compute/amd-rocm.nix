@@ -5,7 +5,7 @@
     name = "AMD ROCm / HIP Compute";
     description = "AMD ROCm/HIP runtime, CLR ICD, rocminfo, amdsmi, and llama-cpp-rocm for native HIP inference.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "amd" "rocm" "hip" "ai" "gpu" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

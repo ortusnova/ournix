@@ -5,7 +5,7 @@
     name = "Homelab MicroVM Dev Host (smolvm)";
     description = "Enables smolvm sandbox host environment, OCI registry pull-through caches, and LAN dev host configuration.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "homelab" "smolvm" "microvm" ];
     platforms = [ "x86_64-linux" ];
     requires = [ "core" ];

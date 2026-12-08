@@ -5,7 +5,7 @@
     name = "NVIDIA Open Driver + Vulkan Compute";
     description = "NVIDIA open kernel driver with Vulkan compute (ollama-vulkan, llama-cpp) — cached on cache.nixos.org without unfree CUDA builds.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "nvidia" "vulkan" "open-driver" "gpu" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

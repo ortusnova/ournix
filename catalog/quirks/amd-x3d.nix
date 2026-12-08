@@ -5,7 +5,7 @@
     name = "AMD 3D V-Cache & SMU Telemetry";
     description = "Configures AMD dual-CCD 3D V-Cache preference, active amd_pstate, IOMMU passthrough, nested KVM, and Ryzen SMU monitoring.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "amd" "cpu" "x3d" "ryzen" "performance" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];
