@@ -6,8 +6,13 @@
     description = "x86_64 platform using the Limine bootloader (UEFI + BIOS fallback) and Linux 7.3.";
     author = "brian";
     license = "AGPL-3.0-or-later";
-    tags = [ "x86_64" "uefi" "bios" "limine" ];
+    tags = [ "amd64" "x86_64" "uefi" "bios" "limine" ];
+    family = "amd64";
+    arch = "x86_64";
+    system = "x86_64-linux";
     platforms = [ "x86_64-linux" ];
+    allowAutoInstall = true;
+    console = "ttyS0,115200n8";
     requires = [ ];
     conflicts = [ ];
     cachePolicy = "nixos-cache";

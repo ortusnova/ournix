@@ -74,7 +74,7 @@ def _blueprint_to_response(bp: Blueprint, db: Session) -> BlueprintResponse:
     validation = validate_blueprint_spec(
         spec_obj, catalog, tier1_art_exists=(tier1_spec is not None)
     )
-    flake_nix = render_blueprint_flake(spec_obj, tier1_art=tier1_spec)
+    flake_nix = render_blueprint_flake(spec_obj, tier1_art=tier1_spec, catalog=catalog)
     return BlueprintResponse(
         id=bp.id,
         shortCode=bp.short_code,
@@ -248,7 +248,7 @@ def get_blueprint_flake(code: str, db: Session = Depends(get_db)):
     if spec_obj.tier1_art_id:
         art = db.get(ArtPack, spec_obj.tier1_art_id)
         tier1_spec = art.spec if art else None
-    return render_blueprint_flake(spec_obj, tier1_art=tier1_spec)
+    return render_blueprint_flake(spec_obj, tier1_art=tier1_spec, catalog=load_catalog())
 
 
 @app.post("/api/blueprints/{code}/fork", response_model=BlueprintResponse, status_code=201)
@@ -401,9 +401,21 @@ def list_isos():
         with p.open("rb") as f:
             for chunk in iter(lambda: f.read(1024 * 1024), b""):
                 h.update(chunk)
+        fname_l = p.name.lower()
+        if "apple" in fname_l:
+            arch = "aarch64"
+            platform_family = "apple-silicon"
+        elif "aarch64" in fname_l or "arm64" in fname_l:
+            arch = "aarch64"
+            platform_family = "aarch64"
+        else:
+            arch = "x86_64"
+            platform_family = "amd64"
         out.append(
             {
                 "filename": p.name,
+                "arch": arch,
+                "platformFamily": platform_family,
                 "sizeBytes": p.stat().st_size,
                 "sha256": h.hexdigest(),
                 "downloadUrl": f"/api/isos/{p.name}",

@@ -27,10 +27,10 @@
     ];
   };
 
-  nixosModule = { lib, ... }: {
+  nixosModule = { lib, pkgs, ... }: {
     hardware.enableRedistributableFirmware = lib.mkDefault true;
     services.power-profiles-daemon.enable = lib.mkDefault true;
-    services.thermald.enable = lib.mkDefault true;
+    services.thermald.enable = lib.mkDefault pkgs.stdenv.hostPlatform.isx86_64;
     hardware.bluetooth = {
       enable = lib.mkDefault true;
       powerOnBoot = lib.mkDefault true;

@@ -14,6 +14,7 @@ let
 
   quirks = loadCategory ../catalog/quirks [
     "amd-x3d"
+    "apple-hid-pc-layout"
     "intel-wifi7-disable-be"
     "intel-btusb-no-autosuspend"
     "intel-i915-meteorlake-psr"
@@ -24,6 +25,7 @@ let
   machines = loadCategory ../catalog/machines [
     "thinkpad-p1-gen7"
     "asrock-x870-taichi"
+    "apple-silicon-mac"
     "generic-laptop"
     "generic-desktop"
     "vm"
@@ -33,11 +35,15 @@ let
     "x86_64-systemd-boot"
     "x86_64-limine"
     "x86_64-grub-vm"
+    "aarch64-systemd-boot"
+    "aarch64-grub-vm"
+    "apple-silicon"
   ];
 
   compute = loadCategory ../catalog/compute [
     "amd-vulkan"
     "amd-rocm"
+    "apple-asahi-vulkan"
     "intel-vulkan"
     "nvidia-vulkan"
     "nvidia-cuda"

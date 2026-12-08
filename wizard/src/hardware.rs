@@ -1,4 +1,4 @@
-use crate::catalog::{Catalog, MachineUnit, QuirkUnit};
+use crate::catalog::{supports_system, Catalog, MachineUnit, QuirkUnit};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -32,16 +32,24 @@ pub struct DmiInfo {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct HardwareFacts {
+    #[serde(default)]
+    pub arch: String,
     pub pci_devices: Vec<PciDevice>,
     pub usb_ids: Vec<String>,
     pub dmi: DmiInfo,
     pub cpu_model: String,
+    #[serde(default)]
+    pub device_tree_compatible: Vec<String>,
+    #[serde(default)]
+    pub device_tree_model: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MatchedHardware {
     pub facts: HardwareFacts,
+    pub platform_family: String,
+    pub suggested_platform: String,
     pub machine: Option<String>,
     pub auto_quirks: Vec<String>,
     pub opt_in_quirks: Vec<String>,
@@ -50,7 +58,20 @@ pub struct MatchedHardware {
 
 fn read_trimmed(path: &Path) -> String {
     fs::read_to_string(path)
-        .map(|s| s.trim().to_string())
+        .map(|s| s.trim_matches(|c: char| c.is_whitespace() || c == '\0').to_string())
+        .unwrap_or_default()
+}
+
+fn read_nul_strings(path: &Path) -> Vec<String> {
+    fs::read(path)
+        .map(|bytes| {
+            bytes
+                .split(|b| *b == 0)
+                .filter_map(|slice| std::str::from_utf8(slice).ok())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -58,7 +79,93 @@ fn strip_0x(s: &str) -> String {
     s.trim().trim_start_matches("0x").to_lowercase()
 }
 
+pub fn host_nix_system(arch: &str) -> &'static str {
+    match arch {
+        "aarch64" | "arm64" => "aarch64-linux",
+        _ => "x86_64-linux",
+    }
+}
+
+pub fn is_apple_silicon(facts: &HardwareFacts) -> bool {
+    let is_arm = matches!(facts.arch.as_str(), "aarch64" | "arm64");
+    if !is_arm {
+        return false;
+    }
+    let dt_apple = facts
+        .device_tree_compatible
+        .iter()
+        .any(|c| c.starts_with("apple,"));
+    let dmi_apple = facts.dmi.sys_vendor.eq_ignore_ascii_case("Apple Inc.");
+    dt_apple || dmi_apple
+}
+
+pub fn detect_platform_family(facts: &HardwareFacts) -> &'static str {
+    if is_apple_silicon(facts) {
+        "apple-silicon"
+    } else if matches!(facts.arch.as_str(), "aarch64" | "arm64") {
+        "aarch64"
+    } else {
+        "amd64"
+    }
+}
+
+pub fn suggest_platform(facts: &HardwareFacts, machine: Option<&str>) -> &'static str {
+    match detect_platform_family(facts) {
+        "apple-silicon" => "apple-silicon",
+        "aarch64" => {
+            if machine == Some("vm") {
+                "aarch64-grub-vm"
+            } else {
+                "aarch64-systemd-boot"
+            }
+        }
+        _ => {
+            if machine == Some("vm") {
+                "x86_64-grub-vm"
+            } else {
+                "x86_64-systemd-boot"
+            }
+        }
+    }
+}
+
+fn parse_cpu_model(cpuinfo: &str, dt_model: &str) -> String {
+    if let Some(model) = cpuinfo
+        .lines()
+        .find(|l| l.starts_with("model name"))
+        .and_then(|l| l.split_once(':'))
+        .map(|(_, rhs)| rhs.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        return model;
+    }
+
+    if !dt_model.is_empty() {
+        return dt_model.to_string();
+    }
+
+    let implementer = cpuinfo
+        .lines()
+        .find(|l| l.starts_with("CPU implementer"))
+        .and_then(|l| l.split_once(':'))
+        .map(|(_, rhs)| rhs.trim().to_string());
+    let part = cpuinfo
+        .lines()
+        .find(|l| l.starts_with("CPU part"))
+        .and_then(|l| l.split_once(':'))
+        .map(|(_, rhs)| rhs.trim().to_string());
+
+    match (implementer.as_deref(), part.as_deref()) {
+        (Some("0x61"), Some(p)) => format!("Apple Silicon (implementer 0x61, part {})", p),
+        (Some(imp), Some(p)) => format!("ARM64 CPU (implementer {}, part {})", imp, p),
+        (Some(imp), None) => format!("ARM64 CPU (implementer {})", imp),
+        _ => String::new(),
+    }
+}
+
 pub fn scan_live_hardware() -> HardwareFacts {
+    let arch = std::env::consts::ARCH.to_string();
+
     let mut pci_devices = Vec::new();
     if let Ok(entries) = fs::read_dir("/sys/bus/pci/devices") {
         for entry in entries.flatten() {
@@ -103,21 +210,20 @@ pub fn scan_live_hardware() -> HardwareFacts {
         chassis_type,
     };
 
-    let cpu_model = fs::read_to_string("/proc/cpuinfo")
-        .ok()
-        .and_then(|txt| {
-            txt.lines()
-                .find(|l| l.starts_with("model name"))
-                .and_then(|l| l.split_once(':'))
-                .map(|(_, rhs)| rhs.trim().to_string())
-        })
-        .unwrap_or_default();
+    let device_tree_compatible = read_nul_strings(Path::new("/sys/firmware/devicetree/base/compatible"));
+    let device_tree_model = read_trimmed(Path::new("/sys/firmware/devicetree/base/model"));
+
+    let cpu_raw = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+    let cpu_model = parse_cpu_model(&cpu_raw, &device_tree_model);
 
     HardwareFacts {
+        arch,
         pci_devices,
         usb_ids,
         dmi,
         cpu_model,
+        device_tree_compatible,
+        device_tree_model,
     }
 }
 
@@ -137,6 +243,11 @@ pub fn glob_match(pattern: &str, value: &str) -> bool {
 }
 
 pub fn quirk_matches(q: &QuirkUnit, facts: &HardwareFacts) -> bool {
+    let target_system = host_nix_system(&facts.arch);
+    if !supports_system(&q.platforms, target_system) {
+        return false;
+    }
+
     let m = &q.match_rules;
     let pci_ids: HashSet<String> = facts.pci_devices.iter().map(|d| d.id()).collect();
     let usb_ids: HashSet<String> = facts.usb_ids.iter().map(|u| u.to_lowercase()).collect();
@@ -163,10 +274,29 @@ pub fn quirk_matches(q: &QuirkUnit, facts: &HardwareFacts) -> bool {
         checks.push(m.chassis_types.contains(&facts.dmi.chassis_type));
     }
 
+    // Platform identity matchers (device-tree prefix or DMI vendor): when both are
+    // specified (e.g. Apple Silicon), either succeeding satisfies the platform identity
+    // check so matching works both on bare metal (devicetree + DMI) and environments
+    // exposing only SMBIOS DMI.
+    match (&m.device_tree_prefix, &m.dmi_vendor) {
+        (Some(prefix), Some(vendor)) => {
+            let dt_ok = facts.device_tree_compatible.iter().any(|c| c.starts_with(prefix));
+            let dmi_ok = facts.dmi.sys_vendor.eq_ignore_ascii_case(vendor);
+            checks.push(dt_ok || dmi_ok);
+        }
+        (Some(prefix), None) => {
+            checks.push(facts.device_tree_compatible.iter().any(|c| c.starts_with(prefix)));
+        }
+        (None, Some(vendor)) => {
+            checks.push(facts.dmi.sys_vendor.eq_ignore_ascii_case(vendor));
+        }
+        (None, None) => {}
+    }
+
     !checks.is_empty() && checks.into_iter().all(|c| c)
 }
 
-pub fn machine_matches(machine: &MachineUnit, dmi: &DmiInfo) -> bool {
+pub fn machine_dmi_matches(machine: &MachineUnit, dmi: &DmiInfo) -> bool {
     let dm = &machine.match_rules.dmi;
     let mut has_criterion = false;
 
@@ -205,12 +335,32 @@ pub fn machine_matches(machine: &MachineUnit, dmi: &DmiInfo) -> bool {
     has_criterion
 }
 
+pub fn machine_matches(machine: &MachineUnit, facts: &HardwareFacts) -> bool {
+    let target_system = host_nix_system(&facts.arch);
+    if !supports_system(&machine.platforms, target_system) {
+        return false;
+    }
+
+    if let Some(prefix) = &machine.match_rules.device_tree_prefix {
+        if facts
+            .device_tree_compatible
+            .iter()
+            .any(|c| c.starts_with(prefix))
+        {
+            return true;
+        }
+    }
+
+    machine_dmi_matches(machine, &facts.dmi)
+}
+
 pub fn match_hardware(catalog: &Catalog, facts: &HardwareFacts) -> MatchedHardware {
+    let target_system = host_nix_system(&facts.arch);
     let mut specific: Option<&MachineUnit> = None;
     let mut generic: Option<&MachineUnit> = None;
 
     for m in &catalog.machines {
-        if machine_matches(m, &facts.dmi) {
+        if machine_matches(m, facts) {
             if m.is_generic {
                 if generic.is_none() {
                     generic = Some(m);
@@ -251,19 +401,43 @@ pub fn match_hardware(catalog: &Catalog, facts: &HardwareFacts) -> MatchedHardwa
     }
     if suggested_compute.is_empty() {
         for c in &catalog.compute {
+            if !supports_system(&c.platforms, target_system) {
+                continue;
+            }
             if c.api == "vulkan" {
-                if let Some(pv) = &c.match_rules.pci_vendor {
-                    if vendors.contains(&pv.to_lowercase()) && !suggested_compute.contains(&c.id) {
-                        suggested_compute.push(c.id.clone());
-                    }
+                let pci_ok = c
+                    .match_rules
+                    .pci_vendor
+                    .as_ref()
+                    .map(|pv| vendors.contains(&pv.to_lowercase()))
+                    .unwrap_or(false);
+                let dt_ok = c
+                    .match_rules
+                    .device_tree_prefix
+                    .as_ref()
+                    .map(|prefix| {
+                        facts
+                            .device_tree_compatible
+                            .iter()
+                            .any(|entry| entry.starts_with(prefix))
+                    })
+                    .unwrap_or(false);
+                if (pci_ok || dt_ok) && !suggested_compute.contains(&c.id) {
+                    suggested_compute.push(c.id.clone());
                 }
             }
         }
     }
 
+    let machine_id = chosen_machine.map(|m| m.id.clone());
+    let platform_family = detect_platform_family(facts).to_string();
+    let suggested_platform = suggest_platform(facts, machine_id.as_deref()).to_string();
+
     MatchedHardware {
         facts: facts.clone(),
-        machine: chosen_machine.map(|m| m.id.clone()),
+        platform_family,
+        suggested_platform,
+        machine: machine_id,
         auto_quirks,
         opt_in_quirks,
         suggested_compute,

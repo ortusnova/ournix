@@ -71,6 +71,9 @@ class ValidationResponse(CamelModel):
     effective_modules: list[str] = Field(alias="effectiveModules")
     effective_quirks: list[str] = Field(alias="effectiveQuirks")
     cache_policy: str = Field(alias="cachePolicy")
+    system: str = "x86_64-linux"
+    platform_family: str = Field(default="amd64", alias="platformFamily")
+    allow_auto_install: bool = Field(default=True, alias="allowAutoInstall")
 
 
 class BlueprintResponse(CamelModel):

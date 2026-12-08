@@ -83,6 +83,7 @@ fn test_hardware_matching_thinkpad_taichi_and_vm() {
             PciDevice { slot: "09:00.0".into(), vendor: "8086".into(), device: "272b".into(), class_hex: "028000".into() },
         ],
         usb_ids: vec!["8087:0036".into()],
+        ..Default::default()
     };
     let m_p1 = match_hardware(&cat, &p1);
     assert_eq!(m_p1.machine.as_deref(), Some("thinkpad-p1-gen7"));
@@ -105,6 +106,7 @@ fn test_hardware_matching_thinkpad_taichi_and_vm() {
             PciDevice { slot: "03:00.0".into(), vendor: "1002".into(), device: "7551".into(), class_hex: "030000".into() },
         ],
         usb_ids: vec![],
+        ..Default::default()
     };
     let m_taichi = match_hardware(&cat, &taichi);
     assert_eq!(m_taichi.machine.as_deref(), Some("asrock-x870-taichi"));
@@ -261,4 +263,94 @@ fn test_ratatui_wizard_headless_navigation() {
         assert_eq!(state.screen, expected);
         terminal.draw(|f| draw_ui(f, &state)).unwrap();
     }
+}
+
+#[test]
+fn test_multi_arch_platforms_and_apple_silicon_matching() {
+    let cat = load_test_catalog();
+
+    // 1. Apple Silicon M2 Mac matching (via DMI + aarch64)
+    let mac = HardwareFacts {
+        arch: "aarch64".into(),
+        dmi: DmiInfo {
+            sys_vendor: "Apple Inc.".into(),
+            product_name: "Mac14,15".into(),
+            board_name: "J415".into(),
+            chassis_type: 9,
+        },
+        cpu_model: "Apple Silicon (implementer 0x61, part 0x032)".into(),
+        device_tree_compatible: vec!["apple,j415".into(), "apple,t8112".into(), "apple,arm-platform".into()],
+        device_tree_model: "Apple MacBook Air (15-inch, M2, 2023)".into(),
+        ..Default::default()
+    };
+    let m_mac = match_hardware(&cat, &mac);
+    assert_eq!(m_mac.platform_family, "apple-silicon");
+    assert_eq!(m_mac.suggested_platform, "apple-silicon");
+    assert_eq!(m_mac.machine.as_deref(), Some("apple-silicon-mac"));
+    assert!(m_mac.opt_in_quirks.contains(&"apple-hid-pc-layout".to_string()));
+    assert!(m_mac.suggested_compute.contains(&"apple-asahi-vulkan".to_string()));
+
+    // 2. ARM64 QEMU/KVM virt VM
+    let arm_vm = HardwareFacts {
+        arch: "aarch64".into(),
+        dmi: DmiInfo {
+            sys_vendor: "QEMU".into(),
+            product_name: "QEMU Virtual Machine".into(),
+            board_name: "".into(),
+            chassis_type: 1,
+        },
+        ..Default::default()
+    };
+    let m_arm_vm = match_hardware(&cat, &arm_vm);
+    assert_eq!(m_arm_vm.platform_family, "aarch64");
+    assert_eq!(m_arm_vm.suggested_platform, "aarch64-grub-vm");
+    assert_eq!(m_arm_vm.machine.as_deref(), Some("vm"));
+
+    // 3. Valid Apple Silicon blueprint (disables unattended whole-disk auto-install)
+    let apple_bp = Blueprint {
+        platform: "apple-silicon".into(),
+        machine: Some("apple-silicon-mac".into()),
+        quirks: vec!["apple-hid-pc-layout".into()],
+        compute: vec!["apple-asahi-vulkan".into()],
+        profile: "workstation-dev".into(),
+        art: Some("midnight-plasma".into()),
+        disk_layout: "single-disk-btrfs".into(),
+        ..Default::default()
+    };
+    let apple_val = cat.validate_blueprint(&apple_bp);
+    assert!(apple_val.errors.is_empty(), "unexpected errors: {:?}", apple_val.errors);
+    assert_eq!(apple_val.system, "aarch64-linux");
+    assert_eq!(apple_val.platform_family, "apple-silicon");
+    assert!(!apple_val.allow_auto_install);
+
+    // 4. Generated flake.nix uses aarch64-linux for aarch64/apple-silicon platforms
+    let cfg = GenerateConfig {
+        hostname: "mac-m2".into(),
+        username: "brian".into(),
+        password: "changeme".into(),
+        ssh_keys: vec![],
+        ournix_flake_url: "path:/etc/ournix/flake".into(),
+        blueprint: apple_bp,
+        disk_devices: HashMap::new(),
+        hardware: Some(m_mac),
+    };
+    let flake = render_flake_nix(&cfg);
+    assert!(flake.contains("system = \"aarch64-linux\";"));
+    assert!(flake.contains("platform = \"apple-silicon\";"));
+
+    // 5. Cross-arch mismatch rejected (x86_64-only compute on aarch64 platform)
+    let mismatch_bp = Blueprint {
+        platform: "aarch64-systemd-boot".into(),
+        compute: vec!["nvidia-cuda".into()],
+        profile: "headless-server".into(),
+        art: Some("minimal-terminal".into()),
+        disk_layout: "single-disk-ext4".into(),
+        ..Default::default()
+    };
+    let mismatch_val = cat.validate_blueprint(&mismatch_bp);
+    assert!(
+        mismatch_val.errors.iter().any(|e| e.contains("does not support platform system 'aarch64-linux'")),
+        "expected cross-arch error, got: {:?}",
+        mismatch_val.errors
+    );
 }

@@ -9,9 +9,9 @@ Everything compiles around one catalog contract (`nix eval .#catalog --json`):
 | Axis | Path | Responsibility |
 |---|---|---|
 | **Quirks** | [`catalog/quirks/`](catalog/quirks) | Device-class fixes (`amd-x3d`, `intel-wifi7-disable-be`, `nvidia-rtd3-laptop`, etc.) with PCI/USB/CPU/chassis match rules (`safety = "auto" \| "opt-in"`). Exported directly as `nixosModules.quirks.<id>`. |
-| **Machines** | [`catalog/machines/`](catalog/machines) | DMI-matched hardware stacks (`thinkpad-p1-gen7`, `asrock-x870-taichi`, `vm`, `generic-laptop`, `generic-desktop`). |
-| **Platforms** | [`catalog/platforms/`](catalog/platforms) | Kernel + bootloader presets (`x86_64-systemd-boot`, `x86_64-limine`, `x86_64-grub-vm`). |
-| **Compute** | [`catalog/compute/`](catalog/compute) | Vendor × API GPU stacks (`amd-vulkan`, `amd-rocm`, `intel-vulkan`, `nvidia-vulkan`, `nvidia-cuda`) with `cachePolicy` badges. |
+| **Machines** | [`catalog/machines/`](catalog/machines) | DMI & device-tree matched hardware stacks (`thinkpad-p1-gen7`, `asrock-x870-taichi`, `apple-silicon-mac`, `vm`, `generic-laptop`, `generic-desktop`). |
+| **Platforms** | [`catalog/platforms/`](catalog/platforms) | Multi-arch platform families delineating **amd64** (`x86_64-systemd-boot`, `x86_64-limine`, `x86_64-grub-vm`), **aarch64** (`aarch64-systemd-boot`, `aarch64-grub-vm`), and **apple-silicon** (`apple-silicon`, Asahi `m1n1 -> U-Boot` chain with destructive auto-wipe disabled). |
+| **Compute** | [`catalog/compute/`](catalog/compute) | Vendor × API GPU stacks (`amd-vulkan`, `amd-rocm`, `apple-asahi-vulkan`, `intel-vulkan`, `nvidia-vulkan`, `nvidia-cuda`) with `cachePolicy` badges. |
 | **Modules** | [`catalog/modules/`](catalog/modules) | Granular system capabilities (`core`, `dev-tools`, `dev-toolchains`, `dev-services`, `containers`, `recovery-tools`, `server-base`, `server-inference`, `homelab-*`). |
 | **Profiles** | [`catalog/profiles/`](catalog/profiles) | Curated use-cases (`workstation-dev`, `headless-server`, `llm-inference`) with SSH/firewall posture. |
 | **Desktop Art** | [`catalog/art/`](catalog/art) | Hardware-free DE + apps + theme packs (`arches-breeze-3col`, `midnight-plasma`, `minimal-terminal`) + safe schema-validated **Tier-1 Community Art Packs** ([`lib/tier1-art.nix`](lib/tier1-art.nix)). |

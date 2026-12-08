@@ -190,3 +190,69 @@ def test_hardware_submissions_and_iso_endpoints(client: TestClient) -> None:
     cache = client.get("/api/cache-info")
     assert cache.status_code == 200
     assert cache.json()["cacheUrl"] == "http://127.0.0.1:8085"
+
+
+def test_multi_arch_platforms_and_cross_arch_validation(client: TestClient) -> None:
+    cat = client.get("/api/catalog").json()
+    families = {p["family"] for p in cat["platforms"]}
+    assert {"amd64", "aarch64", "apple-silicon"}.issubset(families)
+
+    # Valid ARM64 VM blueprint
+    arm_resp = client.post(
+        "/api/blueprints",
+        json={
+            "name": "ARM64 Headless VM",
+            "spec": {
+                "platform": "aarch64-grub-vm",
+                "machine": "vm",
+                "profile": "headless-server",
+                "art": "minimal-terminal",
+                "diskLayout": "single-disk-ext4",
+            },
+        },
+    )
+    assert arm_resp.status_code == 201, arm_resp.text
+    arm_bp = arm_resp.json()
+    assert arm_bp["validation"]["system"] == "aarch64-linux"
+    assert arm_bp["validation"]["platformFamily"] == "aarch64"
+    assert arm_bp["validation"]["allowAutoInstall"] is True
+    assert 'system = "aarch64-linux";' in arm_bp["flakeNix"]
+
+    # Valid Apple Silicon workstation blueprint (auto-install disabled)
+    mac_resp = client.post(
+        "/api/blueprints",
+        json={
+            "name": "M2 Asahi Workstation",
+            "spec": {
+                "platform": "apple-silicon",
+                "machine": "apple-silicon-mac",
+                "quirks": ["apple-hid-pc-layout"],
+                "compute": ["apple-asahi-vulkan"],
+                "profile": "workstation-dev",
+                "art": "midnight-plasma",
+                "diskLayout": "single-disk-btrfs",
+            },
+        },
+    )
+    assert mac_resp.status_code == 201, mac_resp.text
+    mac_bp = mac_resp.json()
+    assert mac_bp["validation"]["system"] == "aarch64-linux"
+    assert mac_bp["validation"]["platformFamily"] == "apple-silicon"
+    assert mac_bp["validation"]["allowAutoInstall"] is False
+    assert 'system = "aarch64-linux";' in mac_bp["flakeNix"]
+
+    # Cross-arch mismatch rejected (x86_64-only compute on aarch64 platform)
+    bad_arch = client.post(
+        "/api/blueprints",
+        json={
+            "name": "Invalid ARM CUDA",
+            "spec": {
+                "platform": "aarch64-systemd-boot",
+                "profile": "headless-server",
+                "compute": ["nvidia-cuda"],
+                "diskLayout": "single-disk-ext4",
+            },
+        },
+    )
+    assert bad_arch.status_code == 422
+    assert any("aarch64-linux" in msg for msg in bad_arch.json()["detail"])

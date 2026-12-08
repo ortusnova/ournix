@@ -81,6 +81,28 @@ def _index_units(catalog: dict[str, Any]) -> dict[str, dict[str, dict[str, Any]]
     }
 
 
+def system_for_platform(platform_id: str, catalog: dict[str, Any] | None = None) -> str:
+    if catalog is not None:
+        for p in catalog.get("platforms", []):
+            if p.get("id") == platform_id and p.get("system"):
+                return str(p["system"])
+    if platform_id.startswith("aarch64") or platform_id == "apple-silicon":
+        return "aarch64-linux"
+    return "x86_64-linux"
+
+
+def platform_family_for(platform_id: str, catalog: dict[str, Any] | None = None) -> str:
+    if catalog is not None:
+        for p in catalog.get("platforms", []):
+            if p.get("id") == platform_id and p.get("family"):
+                return str(p["family"])
+    if platform_id == "apple-silicon":
+        return "apple-silicon"
+    if platform_id.startswith("aarch64"):
+        return "aarch64"
+    return "amd64"
+
+
 def validate_blueprint_spec(
     spec: BlueprintSpec | dict[str, Any],
     catalog: dict[str, Any],
@@ -94,10 +116,16 @@ def validate_blueprint_spec(
     selected_units: list[dict[str, Any]] = []
 
     p = idx["platforms"].get(spec.platform)
+    resolved_system = system_for_platform(spec.platform, catalog)
+    platform_family = platform_family_for(spec.platform, catalog)
+    allow_auto_install = True
     if not p:
         errors.append(f"Unknown platform '{spec.platform}'")
     else:
         selected_units.append(p)
+        resolved_system = str(p.get("system", resolved_system))
+        platform_family = str(p.get("family", platform_family))
+        allow_auto_install = bool(p.get("allowAutoInstall", True))
 
     machine_quirks: list[str] = []
     if spec.machine:
@@ -173,6 +201,12 @@ def validate_blueprint_spec(
         for conf in u.get("conflicts", []):
             if conf in selected_ids:
                 errors.append(f"'{u['id']}' conflicts with '{conf}'")
+        unit_platforms = u.get("platforms") or []
+        if unit_platforms and resolved_system not in unit_platforms:
+            errors.append(
+                f"'{u['id']}' does not support platform system '{resolved_system}' "
+                f"(supported: {', '.join(unit_platforms)})"
+            )
 
     max_cache = "nixos-cache"
     for u in selected_units:
@@ -186,6 +220,9 @@ def validate_blueprint_spec(
         effectiveModules=effective_modules,
         effectiveQuirks=effective_quirks,
         cachePolicy=max_cache,
+        system=resolved_system,
+        platformFamily=platform_family,
+        allowAutoInstall=allow_auto_install,
     )
 
 
@@ -193,11 +230,14 @@ def render_blueprint_flake(
     spec: BlueprintSpec | dict[str, Any],
     hostname: str = "ournix-host",
     username: str = "brian",
-    flake_url: str = "github:brian/ournix",
+    flake_url: str = "github:ortusnova/ournix",
     tier1_art: dict[str, Any] | None = None,
+    catalog: dict[str, Any] | None = None,
 ) -> str:
     if isinstance(spec, dict):
         spec = BlueprintSpec.model_validate(spec)
+
+    resolved_system = system_for_platform(spec.platform, catalog)
 
     def nix_list(items: list[str]) -> str:
         if not items:
@@ -219,7 +259,7 @@ def render_blueprint_flake(
 
   outputs = {{ ournix, ... }}: {{
     nixosConfigurations.{hostname} = ournix.lib.mkSystem {{
-      system = "x86_64-linux";
+      system = {json.dumps(resolved_system)};
       hostname = {json.dumps(hostname)};
       platform = {json.dumps(spec.platform)};
       machine = {machine_expr};

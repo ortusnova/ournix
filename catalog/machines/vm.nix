@@ -15,7 +15,7 @@
     match = {
       dmi = {
         sysVendor = "QEMU";
-        productNamePattern = "Standard PC*";
+        productNamePattern = "*";
         boardNamePattern = null;
         chassisTypes = [ ];
       };
@@ -27,7 +27,7 @@
     ];
   };
 
-  nixosModule = { lib, modulesPath, ... }: {
+  nixosModule = { lib, pkgs, modulesPath, ... }: {
     imports = [ "${modulesPath}/profiles/qemu-guest.nix" ];
     services.qemuGuest.enable = lib.mkDefault true;
     services.spice-vdagentd.enable = lib.mkDefault true;
@@ -43,7 +43,7 @@
     ];
     boot.kernelParams = [
       "console=tty0"
-      "console=ttyS0,115200n8"
+      (if pkgs.stdenv.hostPlatform.isAarch64 then "console=ttyAMA0,115200n8" else "console=ttyS0,115200n8")
     ];
   };
 }

@@ -42,7 +42,7 @@ let
     // (lib.optionalAttrs (userSpec ? subGidRanges) { inherit (userSpec) subGidRanges; });
 
   mkSystem =
-    { system ? "x86_64-linux"
+    { system ? null
     , hostname
     , platform ? "x86_64-systemd-boot"
     , machine ? null
@@ -60,6 +60,11 @@ let
     }:
     let
       platformUnit = lookupUnit "platforms" platform;
+      resolvedSystem =
+        if system != null then system
+        else (platformUnit.meta.system or "x86_64-linux");
+      platformFamily =
+        platformUnit.meta.family or (if resolvedSystem == "aarch64-linux" then "aarch64" else "amd64");
       machineUnit = if machine != null then lookupUnit "machines" machine else null;
       profileUnit = if profile != null then lookupUnit "profiles" profile else null;
 
@@ -94,7 +99,7 @@ let
 
       selectedIds = map (u: u.meta.id) selectedUnits;
 
-      # Validate requires & conflicts at Nix evaluation time
+      # Validate requires, conflicts & target platform/system compatibility at Nix evaluation time
       missingReqs = lib.concatMap (u:
         let reqs = u.meta.requires or [ ];
         in map (r: "${u.meta.id} requires '${r}'") (builtins.filter (r: !(builtins.elem r selectedIds)) reqs)
@@ -105,11 +110,23 @@ let
         in map (c: "${u.meta.id} conflicts with '${c}'") (builtins.filter (c: builtins.elem c selectedIds) confs)
       ) selectedUnits;
 
+      platformMismatchMsgs =
+        lib.optional
+          ((platformUnit.meta ? system) && platformUnit.meta.system != resolvedSystem)
+          "platform '${platformUnit.meta.id}' requires system '${platformUnit.meta.system}', got '${resolvedSystem}'"
+        ++ lib.concatMap (u:
+          let supported = u.meta.platforms or [ ];
+          in lib.optional
+            (supported != [ ] && !(builtins.elem resolvedSystem supported))
+            "'${u.meta.id}' does not support system '${resolvedSystem}' (supported: ${lib.concatStringsSep ", " supported})"
+        ) selectedUnits;
+
       desktopArts = builtins.filter (u: (u.meta.desktop or "none") != "none")
         (lib.optional (artUnit != null) artUnit);
 
       manifest = {
-        inherit system hostname platform machine profile;
+        system = resolvedSystem;
+        inherit hostname platform platformFamily machine profile;
         quirks = allQuirkIds;
         compute = lib.unique compute;
         modules = allModuleIds;
@@ -163,10 +180,13 @@ let
       "Ournix dependency error on host '${hostname}': ${lib.concatStringsSep "; " missingReqs}";
     assert lib.assertMsg (conflictMsgs == [ ])
       "Ournix conflict error on host '${hostname}': ${lib.concatStringsSep "; " conflictMsgs}";
+    assert lib.assertMsg (platformMismatchMsgs == [ ])
+      "Ournix platform compatibility error on host '${hostname}': ${lib.concatStringsSep "; " platformMismatchMsgs}";
     assert lib.assertMsg (builtins.length desktopArts <= 1)
       "Ournix allows at most one graphical desktop art pack per system";
     lib.nixosSystem {
-      inherit system specialArgs;
+      system = resolvedSystem;
+      inherit specialArgs;
       modules =
         [ baseConfigModule ]
         ++ lib.optional (users != { }) home-manager.nixosModules.home-manager
@@ -206,7 +226,7 @@ let
           hardware.enableRedistributableFirmware = true;
 
           boot.kernelParams = [
-            "console=ttyS0,115200n8"
+            (if system == "aarch64-linux" then "console=ttyAMA0,115200n8" else "console=ttyS0,115200n8")
             "console=tty0"
           ];
 
@@ -270,6 +290,7 @@ let
               home-manager.outPath
               plasma-manager.outPath
               disko.outPath
+            ] ++ lib.optionals (system == "x86_64-linux") [
               kde-kwin.outPath
               kde-task-manager.outPath
               radiance.outPath
