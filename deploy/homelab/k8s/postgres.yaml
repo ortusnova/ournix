@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ournix-pg-data
+  namespace: ournix
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ournix-postgres
+  namespace: ournix
+spec:
+  serviceName: ournix-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ournix-postgres
+  template:
+    metadata:
+      labels:
+        app: ournix-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:18
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: ournix
+            - name: POSTGRES_DB
+              value: ournix
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ournix-secrets
+                  key: postgres-password
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ournix-pg-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ournix-postgres
+  namespace: ournix
+spec:
+  selector:
+    app: ournix-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

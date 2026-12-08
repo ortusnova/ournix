@@ -1,0 +1,39 @@
+name: Publish Ournix Catalog, Cache & Generic ISO
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-publish:
+    runs-on: taichi
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Nix flake checks
+        run: nix flake check
+
+      - name: Export catalog.json
+        run: |
+          nix eval .#catalog --json > catalog.json
+          kubectl -n ournix create configmap ournix-catalog \
+            --from-file=catalog.json=catalog.json \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Build and push custom closures to Attic binary cache
+        env:
+          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
+        run: |
+          attic login homelab https://cache.ournix.lab "$ATTIC_TOKEN"
+          nix build --no-link --print-out-paths .#ournix-wizard .#radiance .#smolvm \
+            .#nixosConfigurations.p1-vm.config.system.build.toplevel \
+            .#nixosConfigurations.taichi.config.system.build.toplevel \
+            | xargs attic push homelab:ournix
+
+      - name: Build Generic Live ISO and upload to MinIO
+        run: |
+          ISO_OUT="$(nix build --no-link --print-out-paths .#generic-iso)"
+          ISO_FILE="$(find "$ISO_OUT/iso" -maxdepth 1 -name '*.iso' | head -n 1)"
+          mc cp "$ISO_FILE" homelab/ournix-isos/ournix-generic-26.11.iso

@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: attic-config
+  namespace: ournix
+data:
+  server.toml: |
+    listen = "[::]:8080"
+    allowed-hosts = ["cache.ournix.lab"]
+    api-endpoint = "https://cache.ournix.lab/"
+
+    [database]
+    url = "postgres://ournix:${POSTGRES_PASSWORD}@ournix-postgres.ournix.svc.cluster.local:5432/attic"
+
+    [storage]
+    type = "s3"
+    region = "us-east-1"
+    bucket = "ournix-nix-cache"
+    endpoint = "https://minio.lab"
+
+    [compression]
+    type = "zstd"
+    level = 6
+
+    [chunking]
+    nar-size-threshold = 65536
+    min-size = 16384
+    avg-size = 65536
+    max-size = 262144
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atticd
+  namespace: ournix
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: atticd
+  template:
+    metadata:
+      labels:
+        app: atticd
+    spec:
+      containers:
+        - name: atticd
+          image: ghcr.io/zhaofengli/attic:latest
+          args: ["-f", "/etc/attic/server.toml", "--mode", "monolithic"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64
+              valueFrom:
+                secretKeyRef:
+                  name: ournix-secrets
+                  key: attic-jwt-secret
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: ournix-secrets
+                  key: minio-access-key
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ournix-secrets
+                  key: minio-secret-key
+          volumeMounts:
+            - name: config
+              mountPath: /etc/attic
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: attic-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: atticd
+  namespace: ournix
+spec:
+  selector:
+    app: atticd
+  ports:
+    - port: 8080
+      targetPort: 8080

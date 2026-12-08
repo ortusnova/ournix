@@ -16,3 +16,4 @@ web/frontend/build/
 .local-pg/
 .local-cache/
 .e2e/
+.e2e/
