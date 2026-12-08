@@ -290,6 +290,7 @@ let
               home-manager.outPath
               plasma-manager.outPath
               disko.outPath
+            ] ++ lib.optionals (system == "x86_64-linux") [
               kde-kwin.outPath
               kde-task-manager.outPath
               radiance.outPath

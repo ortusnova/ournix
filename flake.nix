@@ -174,6 +174,21 @@
             initialPassword = "changeme";
             sshKeys = [ ];
           };
+          # Apple Silicon installs into an existing Asahi-prepared partition rather than
+          # running destructive whole-disk disko layouts.
+          extraNixosModules = [
+            {
+              fileSystems."/" = {
+                device = "/dev/disk/by-label/ournix-root";
+                fsType = "btrfs";
+                options = [ "subvol=@" "compress=zstd" "noatime" ];
+              };
+              fileSystems."/boot" = {
+                device = "/dev/disk/by-label/EFI";
+                fsType = "vfat";
+              };
+            }
+          ];
         };
 
         # Generic Ournix Live Installer ISOs (x86_64 and aarch64)
@@ -224,14 +239,14 @@
           default =
             if isX86 then self.nixosConfigurations.p1-iso.config.system.build.isoImage
             else genericIsoConfig.config.system.build.isoImage;
-          radiance = pkgs.callPackage ./pkgs/radiance.nix {
-            radianceSrc = radiance;
-          };
-          smolvm = pkgs.callPackage ./pkgs/smolvm.nix { };
         }
         // nixpkgs.lib.optionalAttrs isX86 {
           iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
           taichi-iso = self.nixosConfigurations.taichi-iso.config.system.build.isoImage;
+          radiance = pkgs.callPackage ./pkgs/radiance.nix {
+            radianceSrc = radiance;
+          };
+          smolvm = pkgs.callPackage ./pkgs/smolvm.nix { };
         }
       );
 
@@ -285,17 +300,17 @@
         }
         // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
           eval-p1-vm = pkgs.writeText "eval-p1-vm"
-            self.nixosConfigurations.p1-vm.config.system.build.toplevel.drvPath;
+            (builtins.unsafeDiscardStringContext self.nixosConfigurations.p1-vm.config.system.build.toplevel.drvPath);
           eval-taichi = pkgs.writeText "eval-taichi"
-            self.nixosConfigurations.taichi.config.system.build.toplevel.drvPath;
+            (builtins.unsafeDiscardStringContext self.nixosConfigurations.taichi.config.system.build.toplevel.drvPath);
           eval-e2e-vm = pkgs.writeText "eval-e2e-vm"
-            self.nixosConfigurations.ournix-e2e-vm.config.system.build.toplevel.drvPath;
+            (builtins.unsafeDiscardStringContext self.nixosConfigurations.ournix-e2e-vm.config.system.build.toplevel.drvPath);
         }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-linux") {
           eval-aarch64-e2e-vm = pkgs.writeText "eval-aarch64-e2e-vm"
-            self.nixosConfigurations.ournix-e2e-vm-aarch64.config.system.build.toplevel.drvPath;
+            (builtins.unsafeDiscardStringContext self.nixosConfigurations.ournix-e2e-vm-aarch64.config.system.build.toplevel.drvPath);
           eval-apple-silicon = pkgs.writeText "eval-apple-silicon"
-            self.nixosConfigurations.apple-silicon-workstation.config.system.build.toplevel.drvPath;
+            (builtins.unsafeDiscardStringContext self.nixosConfigurations.apple-silicon-workstation.config.system.build.toplevel.drvPath);
         }
       );
     };
