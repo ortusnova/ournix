@@ -5,3 +5,14 @@ result-*
 *.iso
 .direnv/
 .vm/
+wizard/target/
+web/backend/.venv/
+web/backend/.pytest_cache/
+web/backend/__pycache__/
+web/backend/**/__pycache__/
+web/frontend/node_modules/
+web/frontend/.svelte-kit/
+web/frontend/build/
+.local-pg/
+.local-cache/
+.e2e/
