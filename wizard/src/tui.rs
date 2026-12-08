@@ -99,6 +99,7 @@ impl WizardState {
         let block_devices = detect_block_devices().unwrap_or_default();
 
         let mut blueprint = Blueprint::default();
+        blueprint.platform = matched_hw.suggested_platform.clone();
         blueprint.machine = matched_hw.machine.clone();
         blueprint.quirks = matched_hw.auto_quirks.clone();
         blueprint.compute = matched_hw.suggested_compute.clone();
@@ -375,10 +376,16 @@ pub fn draw_ui(f: &mut Frame, state: &WizardState) {
         Screen::Hardware => {
             let mut items: Vec<ListItem> = Vec::new();
             items.push(ListItem::new(format!(
-                "DMI: {} / {}  |  Matched Machine: {}",
+                "Arch: {} | Platform: {} ({}) | Machine: {}",
+                state.matched_hw.facts.arch,
+                state.blueprint.platform,
+                state.matched_hw.platform_family,
+                state.blueprint.machine.as_deref().unwrap_or("(generic)")
+            )));
+            items.push(ListItem::new(format!(
+                "DMI: {} / {}",
                 state.matched_hw.facts.dmi.sys_vendor,
                 state.matched_hw.facts.dmi.product_name,
-                state.blueprint.machine.as_deref().unwrap_or("(generic)")
             )));
             items.push(ListItem::new("--- Quirks (Space to toggle) ---"));
             for (idx, q) in state.catalog.quirks.iter().enumerate() {

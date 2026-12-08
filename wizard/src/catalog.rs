@@ -42,6 +42,10 @@ pub struct QuirkMatch {
     pub cpu_model_regex: Option<String>,
     #[serde(default)]
     pub chassis_types: Vec<u32>,
+    #[serde(default)]
+    pub dmi_vendor: Option<String>,
+    #[serde(default)]
+    pub device_tree_prefix: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -52,6 +56,8 @@ pub struct QuirkUnit {
     pub description: String,
     #[serde(default)]
     pub tags: Vec<String>,
+    #[serde(default)]
+    pub platforms: Vec<String>,
     #[serde(default)]
     pub requires: Vec<String>,
     #[serde(default)]
@@ -78,8 +84,11 @@ pub struct DmiMatch {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MachineMatch {
     pub dmi: DmiMatch,
+    #[serde(default)]
+    pub device_tree_prefix: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -97,6 +106,8 @@ pub struct MachineUnit {
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
+    pub platforms: Vec<String>,
+    #[serde(default)]
     pub requires: Vec<String>,
     #[serde(default)]
     pub conflicts: Vec<String>,
@@ -113,12 +124,40 @@ pub struct MachineUnit {
     pub default_disk_roles: Vec<DiskRoleSpec>,
 }
 
+fn default_platform_family() -> String {
+    "amd64".to_string()
+}
+
+fn default_platform_arch() -> String {
+    "x86_64".to_string()
+}
+
+fn default_platform_system() -> String {
+    "x86_64-linux".to_string()
+}
+
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformUnit {
     pub id: String,
     pub name: String,
     pub description: String,
+    #[serde(default = "default_platform_family")]
+    pub family: String,
+    #[serde(default = "default_platform_arch")]
+    pub arch: String,
+    #[serde(default = "default_platform_system")]
+    pub system: String,
+    #[serde(default)]
+    pub platforms: Vec<String>,
+    #[serde(default = "default_true")]
+    pub allow_auto_install: bool,
+    #[serde(default)]
+    pub console: String,
     pub cache_policy: CachePolicy,
     pub bootloader: String,
     #[serde(default)]
@@ -132,6 +171,8 @@ pub struct PlatformUnit {
 pub struct ComputeMatch {
     #[serde(default)]
     pub pci_vendor: Option<String>,
+    #[serde(default)]
+    pub device_tree_prefix: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -140,6 +181,8 @@ pub struct ComputeUnit {
     pub id: String,
     pub name: String,
     pub description: String,
+    #[serde(default)]
+    pub platforms: Vec<String>,
     pub cache_policy: CachePolicy,
     pub vendor: String,
     pub api: String,
@@ -158,6 +201,8 @@ pub struct ModuleUnit {
     pub name: String,
     pub description: String,
     pub category: String,
+    #[serde(default)]
+    pub platforms: Vec<String>,
     pub cache_policy: CachePolicy,
     #[serde(default)]
     pub requires: Vec<String>,
@@ -178,6 +223,8 @@ pub struct ProfileUnit {
     pub id: String,
     pub name: String,
     pub description: String,
+    #[serde(default)]
+    pub platforms: Vec<String>,
     pub cache_policy: CachePolicy,
     #[serde(default)]
     pub modules: Vec<String>,
@@ -210,6 +257,8 @@ pub struct ArtUnit {
     pub name: String,
     pub description: String,
     pub author: String,
+    #[serde(default)]
+    pub platforms: Vec<String>,
     pub cache_policy: CachePolicy,
     pub desktop: String,
     pub preview: ArtPreview,
@@ -225,6 +274,8 @@ pub struct DiskLayoutUnit {
     pub id: String,
     pub name: String,
     pub description: String,
+    #[serde(default)]
+    pub platforms: Vec<String>,
     pub cache_policy: CachePolicy,
     pub mode: String,
     #[serde(default)]
@@ -348,6 +399,21 @@ pub struct ValidationSummary {
     pub effective_modules: Vec<String>,
     pub effective_quirks: Vec<String>,
     pub cache_policy: CachePolicy,
+    pub system: String,
+    pub platform_family: String,
+    pub allow_auto_install: bool,
+}
+
+pub fn system_for_platform_id(platform_id: &str) -> &'static str {
+    if platform_id.starts_with("aarch64") || platform_id == "apple-silicon" {
+        "aarch64-linux"
+    } else {
+        "x86_64-linux"
+    }
+}
+
+pub fn supports_system(unit_platforms: &[String], target_system: &str) -> bool {
+    unit_platforms.is_empty() || unit_platforms.iter().any(|p| p == target_system)
 }
 
 impl Catalog {
@@ -370,6 +436,16 @@ impl Catalog {
         bail!("catalog.json not found at /etc/ournix/catalog.json or ./catalog.json")
     }
 
+    pub fn find_platform(&self, id: &str) -> Option<&PlatformUnit> {
+        self.platforms.iter().find(|p| p.id == id)
+    }
+
+    pub fn platform_system(&self, id: &str) -> String {
+        self.find_platform(id)
+            .map(|p| p.system.clone())
+            .unwrap_or_else(|| system_for_platform_id(id).to_string())
+    }
+
     pub fn find_disk_layout(&self, id: &str) -> Option<&DiskLayoutUnit> {
         self.disk_layouts.iter().find(|d| d.id == id)
     }
@@ -387,7 +463,19 @@ impl Catalog {
         let mut selected_ids: HashSet<String> = HashSet::new();
         let mut reqs_by_id: HashMap<String, Vec<String>> = HashMap::new();
         let mut confs_by_id: HashMap<String, Vec<String>> = HashMap::new();
+        let mut unit_platforms: Vec<(String, Vec<String>)> = Vec::new();
         let mut max_cache = CachePolicy::NixosCache;
+        let mut resolved_system = system_for_platform_id(&bp.platform).to_string();
+        let mut platform_family = if resolved_system == "aarch64-linux" {
+            if bp.platform == "apple-silicon" {
+                "apple-silicon".to_string()
+            } else {
+                "aarch64".to_string()
+            }
+        } else {
+            "amd64".to_string()
+        };
+        let mut allow_auto_install = true;
 
         let mut bump_cache = |cp: &CachePolicy| {
             if cp.severity() > max_cache.severity() {
@@ -399,6 +487,9 @@ impl Catalog {
             selected_ids.insert(p.id.clone());
             reqs_by_id.insert(p.id.clone(), p.requires.clone());
             confs_by_id.insert(p.id.clone(), p.conflicts.clone());
+            resolved_system = p.system.clone();
+            platform_family = p.family.clone();
+            allow_auto_install = p.allow_auto_install;
             bump_cache(&p.cache_policy);
         } else {
             errors.push(format!("Unknown platform '{}'", bp.platform));
@@ -410,6 +501,7 @@ impl Catalog {
                 selected_ids.insert(m.id.clone());
                 reqs_by_id.insert(m.id.clone(), m.requires.clone());
                 confs_by_id.insert(m.id.clone(), m.conflicts.clone());
+                unit_platforms.push((m.id.clone(), m.platforms.clone()));
                 machine_quirks = m.quirks.clone();
                 bump_cache(&m.cache_policy);
             } else {
@@ -428,6 +520,7 @@ impl Catalog {
                 selected_ids.insert(q.id.clone());
                 reqs_by_id.insert(q.id.clone(), q.requires.clone());
                 confs_by_id.insert(q.id.clone(), q.conflicts.clone());
+                unit_platforms.push((q.id.clone(), q.platforms.clone()));
                 bump_cache(&q.cache_policy);
             } else {
                 errors.push(format!("Unknown quirk '{}'", qid));
@@ -439,6 +532,7 @@ impl Catalog {
                 selected_ids.insert(c.id.clone());
                 reqs_by_id.insert(c.id.clone(), c.requires.clone());
                 confs_by_id.insert(c.id.clone(), c.conflicts.clone());
+                unit_platforms.push((c.id.clone(), c.platforms.clone()));
                 bump_cache(&c.cache_policy);
             } else {
                 errors.push(format!("Unknown compute stack '{}'", cid));
@@ -451,6 +545,7 @@ impl Catalog {
             selected_ids.insert(pr.id.clone());
             reqs_by_id.insert(pr.id.clone(), pr.requires.clone());
             confs_by_id.insert(pr.id.clone(), pr.conflicts.clone());
+            unit_platforms.push((pr.id.clone(), pr.platforms.clone()));
             profile_mods.extend(pr.modules.clone());
             default_art = pr.default_art.clone();
             bump_cache(&pr.cache_policy);
@@ -469,6 +564,7 @@ impl Catalog {
                 selected_ids.insert(m.id.clone());
                 reqs_by_id.insert(m.id.clone(), m.requires.clone());
                 confs_by_id.insert(m.id.clone(), m.conflicts.clone());
+                unit_platforms.push((m.id.clone(), m.platforms.clone()));
                 bump_cache(&m.cache_policy);
             } else {
                 errors.push(format!("Unknown module '{}'", mid));
@@ -482,6 +578,7 @@ impl Catalog {
                     selected_ids.insert(a.id.clone());
                     reqs_by_id.insert(a.id.clone(), a.requires.clone());
                     confs_by_id.insert(a.id.clone(), a.conflicts.clone());
+                    unit_platforms.push((a.id.clone(), a.platforms.clone()));
                     bump_cache(&a.cache_policy);
                 } else {
                     errors.push(format!("Unknown art pack '{}'", aid));
@@ -493,6 +590,7 @@ impl Catalog {
             selected_ids.insert(dl.id.clone());
             reqs_by_id.insert(dl.id.clone(), dl.requires.clone());
             confs_by_id.insert(dl.id.clone(), dl.conflicts.clone());
+            unit_platforms.push((dl.id.clone(), dl.platforms.clone()));
             bump_cache(&dl.cache_policy);
         } else {
             errors.push(format!("Unknown disk layout '{}'", bp.disk_layout));
@@ -512,12 +610,25 @@ impl Catalog {
                 }
             }
         }
+        for (id, plats) in &unit_platforms {
+            if !supports_system(plats, &resolved_system) {
+                errors.push(format!(
+                    "'{}' does not support platform system '{}' (supported: {})",
+                    id,
+                    resolved_system,
+                    plats.join(", ")
+                ));
+            }
+        }
 
         ValidationSummary {
             errors,
             effective_modules,
             effective_quirks,
             cache_policy: max_cache,
+            system: resolved_system,
+            platform_family,
+            allow_auto_install,
         }
     }
 }

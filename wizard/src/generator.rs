@@ -1,4 +1,4 @@
-use crate::catalog::Blueprint;
+use crate::catalog::{system_for_platform_id, Blueprint};
 use crate::hardware::MatchedHardware;
 use anyhow::Result;
 use std::collections::HashMap;
@@ -60,6 +60,8 @@ pub fn render_flake_nix(cfg: &GenerateConfig) -> String {
         format!("{{\n{}\n        }}", disk_lines.join("\n"))
     };
 
+    let system = system_for_platform_id(&bp.platform);
+
     format!(
         r#"{{
   description = "Ournix system configuration for {hostname}";
@@ -68,7 +70,7 @@ pub fn render_flake_nix(cfg: &GenerateConfig) -> String {
 
   outputs = {{ ournix, ... }}: {{
     nixosConfigurations.{hostname} = ournix.lib.mkSystem {{
-      system = "x86_64-linux";
+      system = {system};
       hostname = {hostname_str};
       platform = {platform};
       machine = {machine};
@@ -89,6 +91,7 @@ pub fn render_flake_nix(cfg: &GenerateConfig) -> String {
 }}
 "#,
         hostname = cfg.hostname,
+        system = nix_str(system),
         hostname_str = nix_str(&cfg.hostname),
         flake_url = nix_str(&cfg.ournix_flake_url),
         platform = nix_str(&bp.platform),

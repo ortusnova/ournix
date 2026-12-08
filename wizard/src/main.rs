@@ -188,6 +188,10 @@ fn main() -> Result<()> {
             if json {
                 println!("{}", serde_json::to_string_pretty(&matched)?);
             } else {
+                println!(
+                    "Arch: {} | Platform Family: {} | Suggested Platform: {}",
+                    facts.arch, matched.platform_family, matched.suggested_platform
+                );
                 println!("DMI: {} / {} (chassis {})", facts.dmi.sys_vendor, facts.dmi.product_name, facts.dmi.chassis_type);
                 println!("CPU: {}", facts.cpu_model);
                 println!("PCI devices: {}", facts.pci_devices.len());
@@ -253,6 +257,13 @@ fn main() -> Result<()> {
                 &disks,
                 "path:/etc/ournix/flake".to_string(),
             )?;
+            let validation = catalog.validate_blueprint(&cfg.blueprint);
+            if !validation.allow_auto_install && !dry_run {
+                bail!(
+                    "Platform '{}' disables unattended whole-disk install (allowAutoInstall = false) to protect externally managed partitions (e.g. macOS / Asahi m1n1 & U-Boot). Use `ournix generate` and install into a prepared partition instead.",
+                    cfg.blueprint.platform
+                );
+            }
             let opts = InstallOptions {
                 dry_run,
                 substituters,
