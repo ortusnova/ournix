@@ -1,0 +1,26 @@
+{
+  meta = {
+    kind = "platform";
+    id = "x86_64-limine";
+    name = "x86_64 UEFI/BIOS (Limine)";
+    description = "x86_64 platform using the Limine bootloader (UEFI + BIOS fallback) and Linux 7.3.";
+    author = "brian";
+    license = "MIT";
+    tags = [ "x86_64" "uefi" "bios" "limine" ];
+    platforms = [ "x86_64-linux" ];
+    requires = [ ];
+    conflicts = [ ];
+    cachePolicy = "nixos-cache";
+    bootloader = "limine";
+  };
+
+  nixosModule = { lib, pkgs, ... }: {
+    boot.kernelPackages = lib.mkDefault pkgs.linuxPackages_7_3;
+    boot.loader.limine = {
+      enable = lib.mkDefault true;
+      efiSupport = lib.mkDefault true;
+      maxGenerations = lib.mkDefault 20;
+    };
+    boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
+  };
+}
