@@ -6,8 +6,13 @@
     description = "x86_64 UEFI platform with removable GRUB2 fallback (no NVRAM writes; ideal for VMs and portable disks).";
     author = "brian";
     license = "AGPL-3.0-or-later";
-    tags = [ "x86_64" "uefi" "grub" "vm" "portable" ];
+    tags = [ "amd64" "x86_64" "uefi" "grub" "vm" "portable" ];
+    family = "amd64";
+    arch = "x86_64";
+    system = "x86_64-linux";
     platforms = [ "x86_64-linux" ];
+    allowAutoInstall = true;
+    console = "ttyS0,115200n8";
     requires = [ ];
     conflicts = [ ];
     cachePolicy = "nixos-cache";

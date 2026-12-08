@@ -6,8 +6,13 @@
     description = "Standard x86_64 UEFI platform using systemd-boot and Linux 7.3.";
     author = "brian";
     license = "AGPL-3.0-or-later";
-    tags = [ "x86_64" "uefi" "systemd-boot" ];
+    tags = [ "amd64" "x86_64" "uefi" "systemd-boot" ];
+    family = "amd64";
+    arch = "x86_64";
+    system = "x86_64-linux";
     platforms = [ "x86_64-linux" ];
+    allowAutoInstall = true;
+    console = "ttyS0,115200n8";
     requires = [ ];
     conflicts = [ ];
     cachePolicy = "nixos-cache";

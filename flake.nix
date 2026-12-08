@@ -1,5 +1,5 @@
 {
-  description = "Ournix — Modular multi-axis NixOS distro builder, hardware quirks catalog, and Desktop Art hub";
+  description = "Ournix — Modular multi-axis, multi-arch NixOS distro builder, hardware quirks catalog, and Desktop Art hub";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
@@ -43,8 +43,9 @@
 
   outputs = { self, nixpkgs, home-manager, plasma-manager, disko, kde-kwin, kde-task-manager, radiance, homelab, ... }:
     let
-      system = "x86_64-linux";
-      pkgs = import nixpkgs {
+      supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
+      pkgsFor = system: import nixpkgs {
         inherit system;
         config.allowUnfree = true;
       };
@@ -57,7 +58,8 @@
         inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance homelab;
       };
 
-      catalogJson = pkgs.writeText "ournix-catalog.json" (builtins.toJSON ournixLib.catalogData);
+      catalogJsonFor = system:
+        (pkgsFor system).writeText "ournix-catalog.json" (builtins.toJSON ournixLib.catalogData);
     in
     {
       catalog = ournixLib.catalogData;
@@ -79,12 +81,12 @@
 
       nixosConfigurations = {
         p1-iso = nixpkgs.lib.nixosSystem {
-          inherit system specialArgs;
+          system = "x86_64-linux";
+          inherit specialArgs;
           modules = [ ./hosts/p1-iso ];
         };
 
         p1-vm = ournixLib.mkSystem {
-          inherit system;
           hostname = "p1-vm";
           platform = "x86_64-grub-vm";
           machine = "vm";
@@ -102,7 +104,6 @@
         };
 
         taichi = ournixLib.mkSystem {
-          inherit system;
           hostname = "taichi";
           platform = "x86_64-systemd-boot";
           machine = "asrock-x870-taichi";
@@ -126,13 +127,13 @@
         };
 
         taichi-iso = nixpkgs.lib.nixosSystem {
-          inherit system specialArgs;
+          system = "x86_64-linux";
+          inherit specialArgs;
           modules = [ ./hosts/taichi-iso ];
         };
 
-        # Clean reference headless VM target used by automated E2E installation tests
+        # Clean reference headless VM targets used by automated E2E installation tests
         ournix-e2e-vm = ournixLib.mkSystem {
-          inherit system;
           hostname = "ournix-e2e";
           platform = "x86_64-grub-vm";
           machine = "vm";
@@ -146,43 +147,112 @@
           };
         };
 
-        # Generic Ournix Live Installer ISO (boots on arbitrary hardware + scans + pulls from cache)
-        ournix-generic-iso = ournixLib.mkGenericIso {
-          inherit system;
-          wizardPkg = self.packages.${system}.ournix-wizard;
-          catalogJsonPkg = catalogJson;
+        ournix-e2e-vm-aarch64 = ournixLib.mkSystem {
+          hostname = "ournix-e2e";
+          platform = "aarch64-grub-vm";
+          machine = "vm";
+          profile = "headless-server";
+          art = "minimal-terminal";
+          diskLayout = "single-disk-ext4";
+          diskDevices = { root = "/dev/vda"; };
+          users.brian = {
+            initialPassword = "changeme";
+            sshKeys = [ ];
+          };
         };
 
-        # Automated QEMU E2E test ISO (same generic ISO + throwaway test SSH key)
+        # Reference Apple Silicon workstation configuration (pair with nixos-apple-silicon for bare metal)
+        apple-silicon-workstation = ournixLib.mkSystem {
+          hostname = "apple-silicon";
+          platform = "apple-silicon";
+          machine = "apple-silicon-mac";
+          quirks = [ "apple-hid-pc-layout" ];
+          compute = [ "apple-asahi-vulkan" ];
+          profile = "workstation-dev";
+          art = "midnight-plasma";
+          users.brian = {
+            initialPassword = "changeme";
+            sshKeys = [ ];
+          };
+        };
+
+        # Generic Ournix Live Installer ISOs (x86_64 and aarch64)
+        ournix-generic-iso = ournixLib.mkGenericIso {
+          system = "x86_64-linux";
+          wizardPkg = self.packages.x86_64-linux.ournix-wizard;
+          catalogJsonPkg = catalogJsonFor "x86_64-linux";
+        };
+
+        ournix-generic-iso-aarch64 = ournixLib.mkGenericIso {
+          system = "aarch64-linux";
+          wizardPkg = self.packages.aarch64-linux.ournix-wizard;
+          catalogJsonPkg = catalogJsonFor "aarch64-linux";
+        };
+
+        # Automated QEMU E2E test ISOs (same generic ISO + throwaway test SSH key)
         ournix-e2e-iso = ournixLib.mkGenericIso {
-          inherit system;
-          wizardPkg = self.packages.${system}.ournix-wizard;
-          catalogJsonPkg = catalogJson;
+          system = "x86_64-linux";
+          wizardPkg = self.packages.x86_64-linux.ournix-wizard;
+          catalogJsonPkg = catalogJsonFor "x86_64-linux";
+          sshAuthorizedKeys = [ (builtins.readFile ./scripts/e2e-test-key.pub) ];
+        };
+
+        ournix-e2e-iso-aarch64 = ournixLib.mkGenericIso {
+          system = "aarch64-linux";
+          wizardPkg = self.packages.aarch64-linux.ournix-wizard;
+          catalogJsonPkg = catalogJsonFor "aarch64-linux";
           sshAuthorizedKeys = [ (builtins.readFile ./scripts/e2e-test-key.pub) ];
         };
       };
 
-      packages.${system} = {
-        catalog-json = catalogJson;
-        ournix-wizard = pkgs.callPackage ./pkgs/ournix-wizard.nix { };
-        iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
-        taichi-iso = self.nixosConfigurations.taichi-iso.config.system.build.isoImage;
-        generic-iso = self.nixosConfigurations.ournix-generic-iso.config.system.build.isoImage;
-        e2e-iso = self.nixosConfigurations.ournix-e2e-iso.config.system.build.isoImage;
-        default = self.packages.${system}.iso;
-        radiance = pkgs.callPackage ./pkgs/radiance.nix {
-          radianceSrc = radiance;
-        };
-        smolvm = pkgs.callPackage ./pkgs/smolvm.nix { };
-      };
-
-      checks.${system} =
+      packages = forAllSystems (system:
         let
+          pkgs = pkgsFor system;
+          isX86 = system == "x86_64-linux";
+          genericIsoConfig =
+            if isX86 then self.nixosConfigurations.ournix-generic-iso
+            else self.nixosConfigurations.ournix-generic-iso-aarch64;
+          e2eIsoConfig =
+            if isX86 then self.nixosConfigurations.ournix-e2e-iso
+            else self.nixosConfigurations.ournix-e2e-iso-aarch64;
+        in
+        {
+          catalog-json = catalogJsonFor system;
+          ournix-wizard = pkgs.callPackage ./pkgs/ournix-wizard.nix { };
+          generic-iso = genericIsoConfig.config.system.build.isoImage;
+          e2e-iso = e2eIsoConfig.config.system.build.isoImage;
+          default =
+            if isX86 then self.nixosConfigurations.p1-iso.config.system.build.isoImage
+            else genericIsoConfig.config.system.build.isoImage;
+          radiance = pkgs.callPackage ./pkgs/radiance.nix {
+            radianceSrc = radiance;
+          };
+          smolvm = pkgs.callPackage ./pkgs/smolvm.nix { };
+        }
+        // nixpkgs.lib.optionalAttrs isX86 {
+          iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
+          taichi-iso = self.nixosConfigurations.taichi-iso.config.system.build.isoImage;
+        }
+      );
+
+      checks = forAllSystems (system:
+        let
+          pkgs = pkgsFor system;
+          catalogJson = catalogJsonFor system;
+
           conflictTest = builtins.tryEval (
             (ournixLib.mkSystem {
-              inherit system;
               hostname = "conflict-test";
+              platform = "x86_64-systemd-boot";
               compute = [ "nvidia-vulkan" "nvidia-cuda" ];
+            }).config.system.build.toplevel.drvPath
+          );
+
+          platformMismatchTest = builtins.tryEval (
+            (ournixLib.mkSystem {
+              hostname = "arch-mismatch-test";
+              platform = "aarch64-systemd-boot";
+              compute = [ "nvidia-cuda" ];
             }).config.system.build.toplevel.drvPath
           );
 
@@ -203,20 +273,30 @@
           );
         in
         {
+          catalog-check = pkgs.runCommand "ournix-catalog-check" { } ''
+            test -s ${catalogJson}
+            ${pkgs.python3}/bin/python3 -m json.tool ${catalogJson} > /dev/null
+            ${if !conflictTest.success then "" else "echo 'Expected conflict test to fail' && exit 1"}
+            ${if !platformMismatchTest.success then "" else "echo 'Expected platform mismatch test to fail' && exit 1"}
+            ${if tier1Valid.meta.id == "test-art" then "" else "echo 'Tier1 valid art failed' && exit 1"}
+            ${if !tier1InvalidTest.success then "" else "echo 'Expected invalid tier1 app to fail' && exit 1"}
+            touch $out
+          '';
+        }
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
           eval-p1-vm = pkgs.writeText "eval-p1-vm"
             self.nixosConfigurations.p1-vm.config.system.build.toplevel.drvPath;
           eval-taichi = pkgs.writeText "eval-taichi"
             self.nixosConfigurations.taichi.config.system.build.toplevel.drvPath;
           eval-e2e-vm = pkgs.writeText "eval-e2e-vm"
             self.nixosConfigurations.ournix-e2e-vm.config.system.build.toplevel.drvPath;
-          catalog-check = pkgs.runCommand "ournix-catalog-check" { } ''
-            test -s ${catalogJson}
-            ${pkgs.python3}/bin/python3 -m json.tool ${catalogJson} > /dev/null
-            ${if !conflictTest.success then "" else "echo 'Expected conflict test to fail' && exit 1"}
-            ${if tier1Valid.meta.id == "test-art" then "" else "echo 'Tier1 valid art failed' && exit 1"}
-            ${if !tier1InvalidTest.success then "" else "echo 'Expected invalid tier1 app to fail' && exit 1"}
-            touch $out
-          '';
-        };
+        }
+        // nixpkgs.lib.optionalAttrs (system == "aarch64-linux") {
+          eval-aarch64-e2e-vm = pkgs.writeText "eval-aarch64-e2e-vm"
+            self.nixosConfigurations.ournix-e2e-vm-aarch64.config.system.build.toplevel.drvPath;
+          eval-apple-silicon = pkgs.writeText "eval-apple-silicon"
+            self.nixosConfigurations.apple-silicon-workstation.config.system.build.toplevel.drvPath;
+        }
+      );
     };
 }
