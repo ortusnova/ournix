@@ -145,12 +145,21 @@
             sshKeys = [ ];
           };
         };
+
+        # Generic Ournix Live Installer ISO (boots on arbitrary hardware + scans + pulls from cache)
+        ournix-generic-iso = ournixLib.mkGenericIso {
+          inherit system;
+          wizardPkg = self.packages.${system}.ournix-wizard;
+          catalogJsonPkg = catalogJson;
+        };
       };
 
       packages.${system} = {
         catalog-json = catalogJson;
+        ournix-wizard = pkgs.callPackage ./pkgs/ournix-wizard.nix { };
         iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
         taichi-iso = self.nixosConfigurations.taichi-iso.config.system.build.isoImage;
+        generic-iso = self.nixosConfigurations.ournix-generic-iso.config.system.build.isoImage;
         default = self.packages.${system}.iso;
         radiance = pkgs.callPackage ./pkgs/radiance.nix {
           radianceSrc = radiance;

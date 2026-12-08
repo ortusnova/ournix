@@ -1,0 +1,258 @@
+use ournix::catalog::{Blueprint, CachePolicy, Catalog, DiskRoleSpec, Tier1ArtSpec};
+use ournix::disk::{resolve_disk_roles, BlockDevice};
+use ournix::generator::{render_flake_nix, write_generated_config, GenerateConfig};
+use ournix::hardware::{diff_quirks, match_hardware, DmiInfo, HardwareFacts, PciDevice};
+use ournix::installer::{run_install, InstallOptions};
+use ournix::tui::{draw_ui, Screen, WizardState};
+use ratatui::{backend::TestBackend, Terminal};
+use crossterm::event::KeyCode;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+fn load_test_catalog() -> Catalog {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("testdata/catalog.json");
+    Catalog::load_from_path(&path).expect("testdata/catalog.json should deserialize cleanly")
+}
+
+#[test]
+fn test_catalog_validation_and_cache_policy() {
+    let cat = load_test_catalog();
+
+    // Valid stock workstation
+    let ok_bp = Blueprint {
+        platform: "x86_64-systemd-boot".into(),
+        profile: "workstation-dev".into(),
+        art: Some("midnight-plasma".into()),
+        disk_layout: "single-disk-btrfs".into(),
+        ..Default::default()
+    };
+    let res = cat.validate_blueprint(&ok_bp);
+    assert!(res.errors.is_empty(), "unexpected errors: {:?}", res.errors);
+    assert_eq!(res.cache_policy, CachePolicy::NixosCache);
+
+    // Homelab cache escalation via patched Plasma art pack
+    let homelab_bp = Blueprint {
+        art: Some("arches-breeze-3col".into()),
+        ..ok_bp.clone()
+    };
+    let res2 = cat.validate_blueprint(&homelab_bp);
+    assert!(res2.errors.is_empty());
+    assert_eq!(res2.cache_policy, CachePolicy::HomelabCache);
+
+    // Local-build escalation via CUDA compute stack
+    let cuda_bp = Blueprint {
+        compute: vec!["nvidia-cuda".into()],
+        ..ok_bp.clone()
+    };
+    assert_eq!(cat.validate_blueprint(&cuda_bp).cache_policy, CachePolicy::LocalBuild);
+
+    // Conflict rejection: nvidia-vulkan + nvidia-cuda
+    let conflict_bp = Blueprint {
+        compute: vec!["nvidia-vulkan".into(), "nvidia-cuda".into()],
+        ..ok_bp.clone()
+    };
+    assert!(!cat.validate_blueprint(&conflict_bp).errors.is_empty());
+
+    // Requires rejection: homelab-ci-runner without homelab-dev-host
+    let req_bp = Blueprint {
+        profile: "headless-server".into(),
+        art: Some("minimal-terminal".into()),
+        modules: vec!["homelab-ci-runner".into()],
+        ..Default::default()
+    };
+    let req_res = cat.validate_blueprint(&req_bp);
+    assert!(req_res.errors.iter().any(|e| e.contains("homelab-dev-host")));
+}
+
+#[test]
+fn test_hardware_matching_thinkpad_taichi_and_vm() {
+    let cat = load_test_catalog();
+
+    // 1. ThinkPad P1 Gen 7
+    let p1 = HardwareFacts {
+        dmi: DmiInfo {
+            sys_vendor: "LENOVO".into(),
+            product_name: "21KWS3UJ00".into(),
+            board_name: "21KWS3UJ00".into(),
+            chassis_type: 10,
+        },
+        cpu_model: "Intel(R) Core(TM) Ultra 9 185H".into(),
+        pci_devices: vec![
+            PciDevice { slot: "00:02.0".into(), vendor: "8086".into(), device: "7d55".into(), class_hex: "030000".into() },
+            PciDevice { slot: "01:00.0".into(), vendor: "10de".into(), device: "2838".into(), class_hex: "030200".into() },
+            PciDevice { slot: "09:00.0".into(), vendor: "8086".into(), device: "272b".into(), class_hex: "028000".into() },
+        ],
+        usb_ids: vec!["8087:0036".into()],
+    };
+    let m_p1 = match_hardware(&cat, &p1);
+    assert_eq!(m_p1.machine.as_deref(), Some("thinkpad-p1-gen7"));
+    assert!(m_p1.auto_quirks.contains(&"intel-wifi7-disable-be".to_string()));
+    assert!(m_p1.auto_quirks.contains(&"intel-btusb-no-autosuspend".to_string()));
+    assert!(m_p1.auto_quirks.contains(&"nvidia-rtd3-laptop".to_string()));
+    assert!(m_p1.opt_in_quirks.contains(&"intel-i915-meteorlake-psr".to_string()));
+    assert!(m_p1.opt_in_quirks.contains(&"lid-no-wakeup".to_string()));
+
+    // 2. Taichi
+    let taichi = HardwareFacts {
+        dmi: DmiInfo {
+            sys_vendor: "ASRock".into(),
+            product_name: "X870 Taichi Creator".into(),
+            board_name: "X870 Taichi Creator".into(),
+            chassis_type: 3,
+        },
+        cpu_model: "AMD Ryzen 9 9950X3D 16-Core Processor".into(),
+        pci_devices: vec![
+            PciDevice { slot: "03:00.0".into(), vendor: "1002".into(), device: "7551".into(), class_hex: "030000".into() },
+        ],
+        usb_ids: vec![],
+    };
+    let m_taichi = match_hardware(&cat, &taichi);
+    assert_eq!(m_taichi.machine.as_deref(), Some("asrock-x870-taichi"));
+    assert!(m_taichi.auto_quirks.contains(&"amd-x3d".to_string()));
+
+    // 3. QEMU VM
+    let vm = HardwareFacts {
+        dmi: DmiInfo {
+            sys_vendor: "QEMU".into(),
+            product_name: "Standard PC (Q35 + ICH9, 2009)".into(),
+            board_name: "".into(),
+            chassis_type: 1,
+        },
+        ..Default::default()
+    };
+    let m_vm = match_hardware(&cat, &vm);
+    assert_eq!(m_vm.machine.as_deref(), Some("vm"));
+
+    // 4. Quirk diff for rescan
+    let (add, remove) = diff_quirks(&cat, &taichi, &["intel-wifi7-disable-be".into()]);
+    assert_eq!(add, vec!["amd-x3d".to_string()]);
+    assert_eq!(remove, vec!["intel-wifi7-disable-be".to_string()]);
+}
+
+#[test]
+fn test_disk_role_resolution() {
+    let devs = vec![
+        BlockDevice {
+            name: "nvme0n1".into(),
+            path: "/dev/nvme0n1".into(),
+            size_bytes: 2_000_000_000_000,
+            model: "Samsung SSD 9100 PRO 2TB".into(),
+            vendor: "Samsung".into(),
+            serial: "S7YCNJ0YB19321Z".into(),
+            transport: "nvme".into(),
+            rotational: false,
+            removable: false,
+            by_id_links: vec!["/dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YCNJ0YB19321Z".into()],
+        },
+        BlockDevice {
+            name: "sda".into(),
+            path: "/dev/sda".into(),
+            size_bytes: 8_000_000_000_000,
+            model: "ST8000DM004".into(),
+            vendor: "Seagate".into(),
+            serial: "WCT00001".into(),
+            transport: "sata".into(),
+            rotational: true,
+            removable: false,
+            by_id_links: vec!["/dev/disk/by-id/ata-ST8000DM004_WCT00001".into()],
+        },
+    ];
+
+    let roles = vec![
+        DiskRoleSpec { name: "root".into(), descriptor: "2TB NVMe SSD".into() },
+        DiskRoleSpec { name: "bulk".into(), descriptor: "8TB SATA".into() },
+    ];
+    let resolved = resolve_disk_roles(&roles, &devs, &HashMap::new()).unwrap();
+    assert_eq!(
+        resolved.get("root").unwrap(),
+        "/dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YCNJ0YB19321Z"
+    );
+    assert_eq!(
+        resolved.get("bulk").unwrap(),
+        "/dev/disk/by-id/ata-ST8000DM004_WCT00001"
+    );
+
+    // Reject overlapping claim
+    let dup_roles = vec![
+        DiskRoleSpec { name: "root".into(), descriptor: "Samsung".into() },
+        DiskRoleSpec { name: "bulk".into(), descriptor: "NVMe".into() },
+    ];
+    assert!(resolve_disk_roles(&dup_roles, &devs, &HashMap::new()).is_err());
+}
+
+#[test]
+fn test_flake_generation_and_dry_run_install() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut disk_devices = HashMap::new();
+    disk_devices.insert("root".into(), "/dev/vda".into());
+
+    let bp = Blueprint {
+        name: "Test Server".into(),
+        platform: "x86_64-grub-vm".into(),
+        machine: Some("vm".into()),
+        profile: "headless-server".into(),
+        tier1_art: Some(Tier1ArtSpec {
+            id: "neon-term".into(),
+            name: "Neon Terminal".into(),
+            desktop: "none".into(),
+            apps: vec!["neovim".into(), "tmux".into()],
+            ..Default::default()
+        }),
+        disk_layout: "single-disk-ext4".into(),
+        ..Default::default()
+    };
+
+    let cfg = GenerateConfig {
+        hostname: "e2e-box".into(),
+        username: "brian".into(),
+        password: "secret".into(),
+        ssh_keys: vec!["ssh-ed25519 AAAAtest".into()],
+        ournix_flake_url: "path:/etc/ournix/flake".into(),
+        blueprint: bp,
+        disk_devices,
+        hardware: None,
+    };
+
+    write_generated_config(tmp.path(), &cfg).unwrap();
+    let flake_text = render_flake_nix(&cfg);
+    assert!(flake_text.contains("nixosConfigurations.e2e-box"));
+    assert!(flake_text.contains("builtins.fromJSON (builtins.readFile ./tier1-art.json)"));
+    assert!(tmp.path().join("tier1-art.json").is_file());
+    assert!(tmp.path().join("blueprint.json").is_file());
+
+    let mut logs = Vec::new();
+    let opts = InstallOptions {
+        dry_run: true,
+        substituters: vec!["http://10.0.2.2:8085".into()],
+        trusted_public_keys: vec!["ournix-local-1:AAAA".into()],
+        substituters_only: true,
+        ..Default::default()
+    };
+    run_install(&cfg, &opts, |l| logs.push(l.to_string())).unwrap();
+    assert!(logs.iter().any(|l| l.contains("disko --mode destroy,format,mount")));
+    assert!(logs.iter().any(|l| l.contains("max-jobs = 0")));
+}
+
+#[test]
+fn test_ratatui_wizard_headless_navigation() {
+    let cat = load_test_catalog();
+    let mut state = WizardState::new(cat, "http://127.0.0.1:8000".into());
+    let backend = TestBackend::new(100, 30);
+    let mut terminal = Terminal::new(backend).unwrap();
+
+    assert_eq!(state.screen, Screen::Welcome);
+    terminal.draw(|f| draw_ui(f, &state)).unwrap();
+
+    // Advance Welcome -> Hardware -> ProfileAndArt -> Disks -> Identity -> Review
+    for expected in [
+        Screen::Hardware,
+        Screen::ProfileAndArt,
+        Screen::Disks,
+        Screen::Identity,
+        Screen::Review,
+    ] {
+        state.handle_key(KeyCode::Enter);
+        assert_eq!(state.screen, expected);
+        terminal.draw(|f| draw_ui(f, &state)).unwrap();
+    }
+}
