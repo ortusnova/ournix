@@ -5,7 +5,7 @@
     name = "Storage, Crypto & Rescue Utilities";
     description = "btrfs-progs, mdadm, cryptsetup, tpm2-tss, sbctl, parted, disko, nvme-cli, smartmontools, testdisk, ddrescue, nmap, and tcpdump.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "recovery" "disk" "btrfs" "luks" "tpm2" "diagnostics" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ "core" ];

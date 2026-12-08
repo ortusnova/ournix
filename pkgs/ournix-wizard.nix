@@ -14,7 +14,7 @@ rustPlatform.buildRustPackage {
 
   meta = with lib; {
     description = "Ournix hardware scanner, disk role resolver, flake generator, and ratatui installer wizard";
-    license = licenses.mit;
+    license = licenses.agpl3Plus;
     mainProgram = "ournix";
     platforms = platforms.linux;
   };

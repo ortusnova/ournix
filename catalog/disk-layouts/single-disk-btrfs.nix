@@ -5,7 +5,7 @@
     name = "Single Disk Btrfs (1G ESP + Subvolumes)";
     description = "UEFI GPT layout with 1 GiB FAT32 ESP and zstd-compressed btrfs subvolumes (@, @nix, @home, @var, @var-log).";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "btrfs" "subvolumes" "uefi" "workstation" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];

@@ -5,7 +5,7 @@
     name = "Intel BE200 Bluetooth Resume Fix";
     description = "Disables btusb USB autosuspend and restarts bluetoothd after suspend so audio stays connected on s2idle wake.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "intel" "bluetooth" "s2idle" "be200" "laptop" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

@@ -5,7 +5,7 @@
     name = "Headless Server";
     description = "Hardened headless server with key-only OpenSSH, Mosh, Podman, PostgreSQL, build/ops tools, and firewall open for SSH.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "server" "headless" "ssh" "postgres" "podman" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];

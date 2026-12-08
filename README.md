@@ -85,3 +85,10 @@ nix flake check
   nix build .#taichi-iso -o result-taichi-iso
   ```
   See [`hosts/taichi-iso/default.nix`](hosts/taichi-iso/default.nix) for the guarded `sudo install-taichi` workflow targeting the Samsung 9100 PRO with dual-boot Talos partition slots.
+
+---
+
+## License
+
+Ournix is licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. See [`LICENSE`](LICENSE) for the full text.
+

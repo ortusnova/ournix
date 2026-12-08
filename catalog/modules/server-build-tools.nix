@@ -5,7 +5,7 @@
     name = "Headless Server Build & Ops Toolkit";
     description = "Compilers (gcc, cmake, ninja, sccache, rustup, go, node, bun), ops CLI tools, talosctl, kubectl, and helm.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "server" "build" "cli" "kubernetes" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ "core" ];

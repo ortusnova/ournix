@@ -5,7 +5,7 @@
     name = "x86_64 UEFI Removable (GRUB2 / VM)";
     description = "x86_64 UEFI platform with removable GRUB2 fallback (no NVRAM writes; ideal for VMs and portable disks).";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "x86_64" "uefi" "grub" "vm" "portable" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

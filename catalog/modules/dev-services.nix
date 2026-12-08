@@ -5,7 +5,7 @@
     name = "Local Development Data Services";
     description = "PostgreSQL 18, Valkey (Redis), RabbitMQ, and Nginx configured for local development (toggleable autoStart).";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "postgres" "redis" "valkey" "rabbitmq" "nginx" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ "core" ];

@@ -82,7 +82,7 @@ let
         inherit id name;
         description = spec.description or "Community Tier-1 Desktop Art Pack";
         author = spec.author or "community";
-        license = "MIT";
+        license = "AGPL-3.0-or-later";
         tags = [ "community" "tier1" desktop ];
         platforms = [ "x86_64-linux" "aarch64-linux" ];
         requires = [ ];
