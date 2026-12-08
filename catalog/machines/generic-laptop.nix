@@ -5,7 +5,7 @@
     name = "Generic Laptop";
     description = "Fallback profile for laptops and notebooks: enables thermald, power-profiles-daemon, Bluetooth, and redistributable firmware.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "generic" "laptop" "power" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];

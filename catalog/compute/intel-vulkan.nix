@@ -5,7 +5,7 @@
     name = "Intel Arc / iGPU Vulkan & Media";
     description = "Intel graphics, Vulkan compute (ANV), VA-API media driver, and VPL runtime.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "intel" "vulkan" "arc" "vaapi" "gpu" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

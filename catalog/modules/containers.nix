@@ -5,7 +5,7 @@
     name = "Rootless Podman Containers";
     description = "Podman container runtime with DNS-enabled default networking and podman-compose.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "podman" "containers" "oci" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ "core" ];

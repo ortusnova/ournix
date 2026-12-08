@@ -5,7 +5,7 @@
     name = "AMD Vulkan Compute (RADV / Mesa)";
     description = "AMD GPU graphics + Vulkan compute stack (Mesa RADV, vulkan-tools, llama-cpp Vulkan). Works across all RDNA generations.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "amd" "vulkan" "mesa" "radv" "gpu" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

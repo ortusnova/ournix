@@ -5,7 +5,7 @@
     name = "x86_64 UEFI (systemd-boot)";
     description = "Standard x86_64 UEFI platform using systemd-boot and Linux 7.3.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "x86_64" "uefi" "systemd-boot" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

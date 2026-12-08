@@ -5,7 +5,7 @@
     name = "Midnight Breeze Plasma";
     description = "Stock upstream KDE Plasma 6 Wayland dark desktop with JetBrains Mono, Alacritty, Firefox, and zero custom overlays (100% cache.nixos.org).";
     author = "ournix";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "kde" "plasma6" "dark" "stock" "cached" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];

@@ -5,7 +5,7 @@
     name = "Developer Workstation";
     description = "Full interactive workstation with CLI/ops tools, polyglot toolchains, local data services, Podman/libvirt, and SSH off by default.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "workstation" "desktop" "dev" "containers" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];

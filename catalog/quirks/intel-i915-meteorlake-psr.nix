@@ -5,7 +5,7 @@
     name = "Intel Meteor Lake eDP PSR / DC Wake Fix";
     description = "Disables i915 Panel Self Refresh, Panel Replay, and DC5/DC6 gating to prevent black internal display after lid-open/resume.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "intel" "i915" "display" "meteor-lake" "laptop" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

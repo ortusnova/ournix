@@ -5,7 +5,7 @@
     name = "QEMU / KVM Virtual Machine";
     description = "Guest agent, SPICE clipboard/vdagent, and virtual console integration for QEMU/KVM virtual machines.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "vm" "qemu" "kvm" "virtual" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];

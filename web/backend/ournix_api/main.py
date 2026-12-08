@@ -134,7 +134,7 @@ def get_catalog(db: Session = Depends(get_db)):
             "name": row.name,
             "description": row.description,
             "author": row.author,
-            "license": "MIT",
+            "license": "AGPL-3.0-or-later",
             "tags": ["community", "tier1", row.desktop],
             "platforms": ["x86_64-linux", "aarch64-linux"],
             "requires": [],

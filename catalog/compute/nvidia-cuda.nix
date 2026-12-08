@@ -5,7 +5,7 @@
     name = "NVIDIA CUDA Toolkit + Inference";
     description = "Unfree CUDA toolkit, llama-cpp-cuda, and ollama-cuda. Requires local compilation or a CUDA binary cache.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "nvidia" "cuda" "unfree" "ai" "gpu" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];

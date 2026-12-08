@@ -5,7 +5,7 @@
     name = "NVIDIA RTD3 Dynamic Power Management";
     description = "Enables fine-grained Runtime D3 (D3cold) power management for hybrid NVIDIA laptops so the dGPU powers down to ~0W when idle.";
     author = "brian";
-    license = "MIT";
+    license = "AGPL-3.0-or-later";
     tags = [ "nvidia" "rtd3" "power" "laptop" "hybrid-gpu" ];
     platforms = [ "x86_64-linux" ];
     requires = [ ];
