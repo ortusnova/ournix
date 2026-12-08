@@ -2,6 +2,9 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/detect-platform.sh
+source "${REPO_ROOT}/scripts/detect-platform.sh"
+
 PID_DIR="${REPO_ROOT}/.local-cache/pids"
 CACHE_DIR="${REPO_ROOT}/.local-cache"
 KEY_DIR="${CACHE_DIR}/keys"
@@ -19,24 +22,33 @@ cmd="${1:-status}"
 ensure_keys() {
   mkdir -p "${KEY_DIR}" "${ISO_DIR}" "${PID_DIR}"
   if [[ ! -f "${SEC_KEY}" || ! -f "${PUB_KEY}" ]]; then
-    nix-store --generate-binary-cache-key "ournix-local-1" "${SEC_KEY}" "${PUB_KEY}"
+    if command -v nix-store >/dev/null 2>&1; then
+      nix-store --generate-binary-cache-key "ournix-local-1" "${SEC_KEY}" "${PUB_KEY}"
+    else
+      echo "Note: nix-store not installed; skipping local binary cache signing key generation." >&2
+    fi
   fi
 }
 
 populate_cache() {
+  if ! command -v nix >/dev/null 2>&1; then
+    echo "Error: nix is required to run init-cache (build ${OURNIX_NIX_SYSTEM} closures & E2E ISO)." >&2
+    exit 1
+  fi
   ensure_keys
+  echo "==> Detected platform family: ${OURNIX_PLATFORM_FAMILY} (${OURNIX_NIX_SYSTEM})"
   echo "==> Exporting catalog.json..."
   nix eval "${REPO_ROOT}#catalog" --json > "${CATALOG_JSON}"
 
-  echo "==> Building ournix-e2e-vm toplevel & diskoScript..."
+  echo "==> Building ${OURNIX_E2E_VM_ATTR} toplevel & diskoScript..."
   local toplevel disko_script
-  toplevel="$(nix build --no-link --print-out-paths "${REPO_ROOT}#nixosConfigurations.ournix-e2e-vm.config.system.build.toplevel")"
-  disko_script="$(nix build --no-link --print-out-paths "${REPO_ROOT}#nixosConfigurations.ournix-e2e-vm.config.system.build.diskoScript")"
+  toplevel="$(nix build --no-link --print-out-paths "${REPO_ROOT}#nixosConfigurations.${OURNIX_E2E_VM_ATTR}.config.system.build.toplevel")"
+  disko_script="$(nix build --no-link --print-out-paths "${REPO_ROOT}#nixosConfigurations.${OURNIX_E2E_VM_ATTR}.config.system.build.diskoScript")"
 
   echo "==> Populating signed local binary cache at ${CACHE_DIR}..."
   local toplevel_drv disko_drv extra_paths
-  toplevel_drv="$(nix eval --raw "${REPO_ROOT}#nixosConfigurations.ournix-e2e-vm.config.system.build.toplevel.drvPath")"
-  disko_drv="$(nix eval --raw "${REPO_ROOT}#nixosConfigurations.ournix-e2e-vm.config.system.build.diskoScript.drvPath")"
+  toplevel_drv="$(nix eval --raw "${REPO_ROOT}#nixosConfigurations.${OURNIX_E2E_VM_ATTR}.config.system.build.toplevel.drvPath")"
+  disko_drv="$(nix eval --raw "${REPO_ROOT}#nixosConfigurations.${OURNIX_E2E_VM_ATTR}.config.system.build.diskoScript.drvPath")"
 
   extra_paths="$(python3 - "${toplevel_drv}" "${disko_drv}" <<'PYEOF'
 import json, os, subprocess, sys
@@ -111,14 +123,15 @@ PYEOF
     "${disko_script}" \
     ${extra_paths}
 
-  echo "==> Building ournix-e2e-iso..."
+  echo "==> Building ${OURNIX_NIX_SYSTEM} e2e-iso..."
   local iso_out
-  iso_out="$(nix build --no-link --print-out-paths "${REPO_ROOT}#e2e-iso")"
+  iso_out="$(nix build --no-link --print-out-paths "${REPO_ROOT}#packages.${OURNIX_NIX_SYSTEM}.e2e-iso")"
   local iso_file
   iso_file="$(find "${iso_out}/iso" -maxdepth 1 -name '*.iso' | head -n 1)"
+  ln -sfn "${iso_file}" "${ISO_DIR}/ournix-e2e-${OURNIX_ARCH}.iso"
   ln -sfn "${iso_file}" "${ISO_DIR}/ournix-e2e.iso"
   echo "==> Cache ready. Pubkey: $(cat "${PUB_KEY}")"
-  echo "==> ISO linked at ${ISO_DIR}/ournix-e2e.iso"
+  echo "==> ISO linked at ${ISO_DIR}/ournix-e2e-${OURNIX_ARCH}.iso"
 }
 
 start_stack() {
@@ -157,6 +170,10 @@ start_stack() {
   fi
 
   # 3. SvelteKit frontend
+  if [[ ! -d "${REPO_ROOT}/web/frontend/build" ]]; then
+    echo "Building SvelteKit frontend..."
+    (cd "${REPO_ROOT}/web/frontend" && npm run build)
+  fi
   if [[ -f "${PID_DIR}/web.pid" ]] && kill -0 "$(cat "${PID_DIR}/web.pid")" 2>/dev/null; then
     echo "SvelteKit already running on 127.0.0.1:${WEB_PORT}"
   else

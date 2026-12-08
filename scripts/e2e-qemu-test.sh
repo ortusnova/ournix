@@ -2,15 +2,27 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/detect-platform.sh
+source "${REPO_ROOT}/scripts/detect-platform.sh"
+
+if [[ "${OURNIX_PLATFORM_FAMILY}" == "apple-silicon" ]]; then
+  echo "==> Apple Silicon host detected — targeting aarch64 QEMU/KVM virt VM (${OURNIX_VM_PLATFORM})"
+fi
+
 E2E_DIR="${REPO_ROOT}/.e2e"
-DISK_IMG="${E2E_DIR}/e2e-target.qcow2"
-OVMF_CODE="/usr/share/edk2/x64/OVMF_CODE.4m.fd"
-OVMF_VARS_SRC="/usr/share/edk2/x64/OVMF_VARS.4m.fd"
-OVMF_VARS="${E2E_DIR}/OVMF_VARS.4m.fd"
+DISK_IMG="${E2E_DIR}/e2e-target-${OURNIX_ARCH}.qcow2"
+OVMF_CODE="${OURNIX_OVMF_CODE}"
+OVMF_VARS_SRC="${OURNIX_OVMF_VARS}"
+OVMF_VARS="${E2E_DIR}/OVMF_VARS-${OURNIX_ARCH}.fd"
 SSH_KEY="${E2E_DIR}/id_ed25519"
 SSH_PUB="${REPO_ROOT}/scripts/e2e-test-key.pub"
-ISO_PATH="${REPO_ROOT}/.local-cache/isos/ournix-e2e.iso"
+ISO_PATH="${REPO_ROOT}/.local-cache/isos/ournix-e2e-${OURNIX_ARCH}.iso"
+if [[ ! -f "${ISO_PATH}" ]]; then
+  ISO_PATH="${REPO_ROOT}/.local-cache/isos/ournix-e2e.iso"
+fi
 CACHE_PUB="${REPO_ROOT}/.local-cache/keys/ournix-local-1.pub"
+VM_MEM="${OURNIX_VM_MEM:-4096}"
+VM_SMP="${OURNIX_VM_SMP:-4}"
 
 QEMU_PID=""
 
@@ -22,6 +34,11 @@ cleanup() {
   "${REPO_ROOT}/scripts/dev-stack.sh" stop >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+
+if [[ "${OURNIX_QEMU_DRY_RUN:-0}" == "1" ]]; then
+  echo "DRY-RUN: platform=${OURNIX_PLATFORM_FAMILY} arch=${OURNIX_ARCH} vm_platform=${OURNIX_VM_PLATFORM} qemu=${OURNIX_QEMU_BIN} mem=${VM_MEM}M ovmf=${OVMF_CODE}"
+  exit 0
+fi
 
 if [[ ! -f "${ISO_PATH}" ]]; then
   echo "Error: ${ISO_PATH} not found. Run ./scripts/dev-stack.sh init-cache first." >&2
@@ -46,7 +63,7 @@ BP_JSON="$(curl -sf -X POST http://127.0.0.1:8000/api/blueprints \
     "author": "e2e-bot",
     "tags": ["e2e", "server"],
     "spec": {
-      "platform": "x86_64-grub-vm",
+      "platform": "'"${OURNIX_VM_PLATFORM}"'",
       "profile": "headless-server",
       "art": "minimal-terminal",
       "compute": [],
@@ -95,25 +112,51 @@ wait_for_ssh() {
 start_qemu() {
   local mode="$1"
   local log_file="$2"
-  local args=(
-    -enable-kvm
-    -machine q35,accel=kvm
-    -cpu host
-    -m 6144
-    -smp 4
-    -drive "if=pflash,format=raw,readonly=on,file=${OVMF_CODE}"
-    -drive "if=pflash,format=raw,file=${OVMF_VARS}"
-    -drive "file=${DISK_IMG},if=virtio,format=qcow2"
-    -netdev "user,id=net0,hostfwd=tcp::2222-:22"
-    -device virtio-net-pci,netdev=net0
-    -device virtio-rng-pci
-    -nographic
-    -serial "file:${log_file}"
-  )
-  if [[ "${mode}" == "iso" ]]; then
-    args+=(-cdrom "${ISO_PATH}" -boot order=dc)
+  local args=()
+  if [[ "${OURNIX_ARCH}" == "aarch64" ]]; then
+    args=(
+      -M virt,accel=kvm
+      -enable-kvm
+      -cpu host
+      -m "${VM_MEM}"
+      -smp "${VM_SMP}"
+      -drive "if=pflash,format=raw,readonly=on,file=${OVMF_CODE}"
+      -drive "if=pflash,format=raw,file=${OVMF_VARS}"
+      -drive "file=${DISK_IMG},if=virtio,format=qcow2"
+      -netdev "user,id=net0,hostfwd=tcp::2222-:22"
+      -device virtio-net-pci,netdev=net0
+      -device virtio-rng-pci
+      -nographic
+      -serial "file:${log_file}"
+    )
+    if [[ "${mode}" == "iso" ]]; then
+      args+=(
+        -device qemu-xhci
+        -device usb-storage,drive=cdrom0,bootindex=1
+        -drive "id=cdrom0,file=${ISO_PATH},format=raw,if=none,media=cdrom,readonly=on"
+      )
+    fi
+  else
+    args=(
+      -enable-kvm
+      -machine q35,accel=kvm
+      -cpu host
+      -m "${VM_MEM}"
+      -smp "${VM_SMP}"
+      -drive "if=pflash,format=raw,readonly=on,file=${OVMF_CODE}"
+      -drive "if=pflash,format=raw,file=${OVMF_VARS}"
+      -drive "file=${DISK_IMG},if=virtio,format=qcow2"
+      -netdev "user,id=net0,hostfwd=tcp::2222-:22"
+      -device virtio-net-pci,netdev=net0
+      -device virtio-rng-pci
+      -nographic
+      -serial "file:${log_file}"
+    )
+    if [[ "${mode}" == "iso" ]]; then
+      args+=(-cdrom "${ISO_PATH}" -boot order=dc)
+    fi
   fi
-  qemu-system-x86_64 "${args[@]}" >/dev/null 2>&1 &
+  "${OURNIX_QEMU_BIN}" "${args[@]}" >/dev/null 2>&1 &
   QEMU_PID=$!
 }
 
