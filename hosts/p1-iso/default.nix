@@ -145,6 +145,11 @@ in
     useGlobalPkgs = true;
     useUserPackages = true;
     extraSpecialArgs = { inherit plasma-manager; };
-    users.nixos = import ../../home;
+    users.nixos = {
+      imports = [
+        ../../home
+        self.homeModules.machines.thinkpad-p1-gen7
+      ];
+    };
   };
 }

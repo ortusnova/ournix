@@ -1,0 +1,135 @@
+{ lib, tier1Allowlist }:
+
+let
+  loadCategory = dir: names:
+    lib.listToAttrs (
+      map (name:
+        let unit = import (dir + "/${name}.nix");
+        in {
+          inherit name;
+          value = unit;
+        }
+      ) names
+    );
+
+  quirks = loadCategory ../catalog/quirks [
+    "amd-x3d"
+    "intel-wifi7-disable-be"
+    "intel-btusb-no-autosuspend"
+    "intel-i915-meteorlake-psr"
+    "lid-no-wakeup"
+    "nvidia-rtd3-laptop"
+  ];
+
+  machines = loadCategory ../catalog/machines [
+    "thinkpad-p1-gen7"
+    "asrock-x870-taichi"
+    "generic-laptop"
+    "generic-desktop"
+    "vm"
+  ];
+
+  platforms = loadCategory ../catalog/platforms [
+    "x86_64-systemd-boot"
+    "x86_64-limine"
+    "x86_64-grub-vm"
+  ];
+
+  compute = loadCategory ../catalog/compute [
+    "amd-vulkan"
+    "amd-rocm"
+    "intel-vulkan"
+    "nvidia-vulkan"
+    "nvidia-cuda"
+  ];
+
+  modules = loadCategory ../catalog/modules [
+    "core"
+    "dev-tools"
+    "dev-toolchains"
+    "dev-services"
+    "containers"
+    "recovery-tools"
+    "server-base"
+    "server-inference"
+    "server-build-tools"
+    "homelab-dev-host"
+    "homelab-ci-runner"
+    "homelab-fleet-backup"
+  ];
+
+  profiles = loadCategory ../catalog/profiles [
+    "workstation-dev"
+    "headless-server"
+    "llm-inference"
+  ];
+
+  art = loadCategory ../catalog/art [
+    "arches-breeze-3col"
+    "midnight-plasma"
+    "minimal-terminal"
+  ];
+
+  diskLayouts = loadCategory ../catalog/disk-layouts [
+    "single-disk-ext4"
+    "single-disk-btrfs"
+    "llm-workstation"
+    "taichi-dualboot"
+  ];
+
+  units = {
+    inherit quirks machines platforms compute modules profiles art diskLayouts;
+  };
+
+  stripUnit = u: u.meta;
+
+  catalogData = {
+    version = 1;
+    name = "Ournix";
+    quirks = map stripUnit (builtins.attrValues quirks);
+    machines = map stripUnit (builtins.attrValues machines);
+    platforms = map stripUnit (builtins.attrValues platforms);
+    compute = map stripUnit (builtins.attrValues compute);
+    modules = map stripUnit (builtins.attrValues modules);
+    profiles = map stripUnit (builtins.attrValues profiles);
+    art = map stripUnit (builtins.attrValues art);
+    diskLayouts = map stripUnit (builtins.attrValues diskLayouts);
+    inherit tier1Allowlist;
+  };
+
+  exportNixosModules = catSet:
+    lib.mapAttrs (_name: u: u.nixosModule) (
+      lib.filterAttrs (_name: u: u ? nixosModule) catSet
+    );
+
+  exportHomeModules = catSet:
+    lib.mapAttrs (_name: u: u.homeModule) (
+      lib.filterAttrs (_name: u: u ? homeModule) catSet
+    );
+
+  nixosModules = {
+    quirks = exportNixosModules quirks;
+    machines = exportNixosModules machines;
+    platforms = exportNixosModules platforms;
+    compute = exportNixosModules compute;
+    modules = exportNixosModules modules;
+    profiles = exportNixosModules profiles;
+    art = exportNixosModules art;
+  };
+
+  homeModules = {
+    machines = exportHomeModules machines;
+    art = exportHomeModules art;
+  };
+
+  exportedDiskoLayouts = lib.mapAttrs (_name: u: u.diskoFn) diskLayouts;
+in
+{
+  inherit
+    units
+    catalogData
+    nixosModules
+    homeModules
+    ;
+  diskoLayouts = exportedDiskoLayouts;
+}

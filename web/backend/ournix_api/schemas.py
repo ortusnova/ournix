@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class CamelModel(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class Tier1ArtCreate(CamelModel):
+    id: str = Field(..., pattern=r"^[a-z0-9][a-z0-9-]{1,62}$")
+    name: str = Field(..., min_length=2, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    author: str = Field(default="community", min_length=1, max_length=64)
+    desktop: str = "plasma6"
+    color_scheme: str = Field(default="BreezeDark", alias="colorScheme")
+    theme: str = "breeze-dark"
+    icon_theme: str = Field(default="breeze-dark", alias="iconTheme")
+    font_mono: str = Field(default="JetBrainsMono Nerd Font", alias="fontMono")
+    font_ui: str = Field(default="Noto Sans", alias="fontUi")
+    konsole_color_scheme: str = Field(default="GreenOnBlack", alias="konsoleColorScheme")
+    shell: str = "zsh-bullet-train"
+    palette: list[str] = Field(default_factory=lambda: ["#1b1e20", "#232629", "#3daee9", "#2ecc71"])
+    apps: list[str] = Field(default_factory=list)
+
+
+class Tier1ArtResponse(CamelModel):
+    id: str
+    name: str
+    description: str
+    author: str
+    desktop: str
+    spec: dict[str, Any]
+    preview_palette: list[str] = Field(alias="previewPalette")
+    likes_count: int = Field(alias="likesCount")
+    created_at: datetime = Field(alias="createdAt")
+
+
+class BlueprintSpec(CamelModel):
+    platform: str = "x86_64-systemd-boot"
+    machine: str | None = None
+    quirks: list[str] = Field(default_factory=list)
+    compute: list[str] = Field(default_factory=list)
+    profile: str = "headless-server"
+    art: str | None = None
+    tier1_art_id: str | None = Field(default=None, alias="tier1ArtId")
+    modules: list[str] = Field(default_factory=list)
+    disk_layout: str = Field(default="single-disk-ext4", alias="diskLayout")
+
+
+class BlueprintCreate(CamelModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    author: str = Field(default="anonymous", min_length=1, max_length=64)
+    tags: list[str] = Field(default_factory=list)
+    is_public: bool = Field(default=True, alias="isPublic")
+    spec: BlueprintSpec
+
+
+class BlueprintForkRequest(CamelModel):
+    name: str | None = None
+    author: str = "community"
+
+
+class ValidationResponse(CamelModel):
+    valid: bool
+    errors: list[str]
+    effective_modules: list[str] = Field(alias="effectiveModules")
+    effective_quirks: list[str] = Field(alias="effectiveQuirks")
+    cache_policy: str = Field(alias="cachePolicy")
+
+
+class BlueprintResponse(CamelModel):
+    id: str
+    short_code: str = Field(alias="shortCode")
+    name: str
+    description: str
+    author: str
+    tags: list[str]
+    is_public: bool = Field(alias="isPublic")
+    forks_count: int = Field(alias="forksCount")
+    downloads_count: int = Field(alias="downloadsCount")
+    spec: dict[str, Any]
+    tier1_art: dict[str, Any] | None = Field(default=None, alias="tier1Art")
+    validation: ValidationResponse
+    flake_nix: str = Field(alias="flakeNix")
+    created_at: datetime = Field(alias="createdAt")
+    updated_at: datetime = Field(alias="updatedAt")
+
+
+class HardwareSubmissionCreate(CamelModel):
+    sys_vendor: str = Field(default="", alias="sysVendor")
+    product_name: str = Field(default="", alias="productName")
+    pci_ids: list[str] = Field(default_factory=list, alias="pciIds")
+    matched_machine: str | None = Field(default=None, alias="matchedMachine")
+    matched_quirks: list[str] = Field(default_factory=list, alias="matchedQuirks")
+
+
+class HardwareSubmissionResponse(CamelModel):
+    id: str
+    sys_vendor: str = Field(alias="sysVendor")
+    product_name: str = Field(alias="productName")
+    pci_ids: list[str] = Field(alias="pciIds")
+    matched_machine: str | None = Field(default=None, alias="matchedMachine")
+    matched_quirks: list[str] = Field(alias="matchedQuirks")
+    created_at: datetime = Field(alias="createdAt")

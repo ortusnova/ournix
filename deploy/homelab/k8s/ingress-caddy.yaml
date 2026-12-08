@@ -1,0 +1,54 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ournix-ingress
+  namespace: ournix
+spec:
+  rules:
+    - host: ournix.lab
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ournix-frontend
+                port:
+                  number: 3000
+    - host: cache.ournix.lab
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: atticd
+                port:
+                  number: 8080
+---
+# Reference Seed Caddyfile snippet for TLS + optional Authentik forward_auth on write endpoints:
+#
+# ournix.lab {
+#   tls internal
+#   @writes method POST PUT DELETE
+#   # forward_auth @writes https://auth.lab { ... }
+#   reverse_proxy https://talos-ingress.lab
+# }
+#
+# cache.ournix.lab {
+#   tls internal
+#   reverse_proxy https://talos-ingress.lab
+# }
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ournix-caddy-reference
+  namespace: ournix
+data:
+  Caddyfile.snippet: |
+    ournix.lab {
+      reverse_proxy ournix-frontend.ournix.svc.cluster.local:3000
+    }
+    cache.ournix.lab {
+      reverse_proxy atticd.ournix.svc.cluster.local:8080
+    }

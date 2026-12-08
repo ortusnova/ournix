@@ -1,5 +1,5 @@
 {
-  description = "NixOS 26.11 (Zokor) desktop & server flake for ThinkPad P1 Gen 7 and Taichi inference server";
+  description = "Ournix — Modular multi-axis NixOS distro builder, hardware quirks catalog, and Desktop Art hub";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
@@ -48,49 +48,175 @@
         inherit system;
         config.allowUnfree = true;
       };
-      specialArgs = { inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance homelab; };
+
+      ournixLib = import ./lib {
+        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance homelab;
+      };
+
+      specialArgs = {
+        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance homelab;
+      };
+
+      catalogJson = pkgs.writeText "ournix-catalog.json" (builtins.toJSON ournixLib.catalogData);
     in
     {
+      catalog = ournixLib.catalogData;
+
+      lib = {
+        inherit (ournixLib)
+          mkSystem
+          mkGenericIso
+          tier1ArtToModules
+          tier1Allowlist
+          ;
+      };
+
+      inherit (ournixLib)
+        nixosModules
+        homeModules
+        diskoLayouts
+        ;
+
       nixosConfigurations = {
         p1-iso = nixpkgs.lib.nixosSystem {
           inherit system specialArgs;
-          modules = [
-            ./hosts/p1-iso
+          modules = [ ./hosts/p1-iso ];
+        };
+
+        p1-vm = ournixLib.mkSystem {
+          inherit system;
+          hostname = "p1-vm";
+          platform = "x86_64-grub-vm";
+          machine = "vm";
+          profile = "workstation-dev";
+          art = "arches-breeze-3col";
+          diskLayout = "single-disk-ext4";
+          diskDevices = { root = "/dev/vda"; };
+          users.brian = {
+            initialPassword = "changeme";
+            extraGroups = [ "wheel" "networkmanager" "video" "input" "podman" ];
+          };
+          extraNixosModules = [
+            { workstation.libvirt.enable = false; }
           ];
         };
 
-        p1-vm = nixpkgs.lib.nixosSystem {
-          inherit system specialArgs;
-          modules = [
-            disko.nixosModules.disko
-            ./hosts/p1-vm
-          ];
-        };
-
-        taichi = nixpkgs.lib.nixosSystem {
-          inherit system specialArgs;
-          modules = [
-            disko.nixosModules.disko
-            ./hosts/taichi
-          ];
+        taichi = ournixLib.mkSystem {
+          inherit system;
+          hostname = "taichi";
+          platform = "x86_64-systemd-boot";
+          machine = "asrock-x870-taichi";
+          compute = [ "amd-vulkan" "amd-rocm" ];
+          profile = "llm-inference";
+          art = "minimal-terminal";
+          modules = [ "homelab-dev-host" "homelab-ci-runner" "homelab-fleet-backup" ];
+          diskLayout = "taichi-dualboot";
+          diskDevices = {
+            root = "/dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YCNJ0YB19321Z";
+          };
+          users.brian = {
+            linger = true;
+            initialPassword = "changeme";
+            extraGroups = [ "wheel" "networkmanager" "video" "render" "kvm" "podman" ];
+            subUidRanges = [ { startUid = 100000; count = 65536; } ];
+            subGidRanges = [ { startGid = 100000; count = 65536; } ];
+            sshKeys = import ./hosts/taichi/ssh-keys.nix;
+            extraHomeModules = [ ./home/taichi.nix ];
+          };
         };
 
         taichi-iso = nixpkgs.lib.nixosSystem {
           inherit system specialArgs;
-          modules = [
-            ./hosts/taichi-iso
-          ];
+          modules = [ ./hosts/taichi-iso ];
+        };
+
+        # Clean reference headless VM target used by automated E2E installation tests
+        ournix-e2e-vm = ournixLib.mkSystem {
+          inherit system;
+          hostname = "ournix-e2e";
+          platform = "x86_64-grub-vm";
+          machine = "vm";
+          profile = "headless-server";
+          art = "minimal-terminal";
+          diskLayout = "single-disk-ext4";
+          diskDevices = { root = "/dev/vda"; };
+          users.brian = {
+            initialPassword = "changeme";
+            sshKeys = [ ];
+          };
+        };
+
+        # Generic Ournix Live Installer ISO (boots on arbitrary hardware + scans + pulls from cache)
+        ournix-generic-iso = ournixLib.mkGenericIso {
+          inherit system;
+          wizardPkg = self.packages.${system}.ournix-wizard;
+          catalogJsonPkg = catalogJson;
+        };
+
+        # Automated QEMU E2E test ISO (same generic ISO + throwaway test SSH key)
+        ournix-e2e-iso = ournixLib.mkGenericIso {
+          inherit system;
+          wizardPkg = self.packages.${system}.ournix-wizard;
+          catalogJsonPkg = catalogJson;
+          sshAuthorizedKeys = [ (builtins.readFile ./scripts/e2e-test-key.pub) ];
         };
       };
 
       packages.${system} = {
+        catalog-json = catalogJson;
+        ournix-wizard = pkgs.callPackage ./pkgs/ournix-wizard.nix { };
         iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
         taichi-iso = self.nixosConfigurations.taichi-iso.config.system.build.isoImage;
+        generic-iso = self.nixosConfigurations.ournix-generic-iso.config.system.build.isoImage;
+        e2e-iso = self.nixosConfigurations.ournix-e2e-iso.config.system.build.isoImage;
         default = self.packages.${system}.iso;
         radiance = pkgs.callPackage ./pkgs/radiance.nix {
           radianceSrc = radiance;
         };
         smolvm = pkgs.callPackage ./pkgs/smolvm.nix { };
       };
+
+      checks.${system} =
+        let
+          conflictTest = builtins.tryEval (
+            (ournixLib.mkSystem {
+              inherit system;
+              hostname = "conflict-test";
+              compute = [ "nvidia-vulkan" "nvidia-cuda" ];
+            }).config.system.build.toplevel.drvPath
+          );
+
+          tier1Valid = ournixLib.tier1ArtToModules {
+            id = "test-art";
+            name = "Test Art";
+            desktop = "plasma6";
+            apps = [ "firefox" "alacritty" "konsole" ];
+          };
+
+          tier1InvalidTest = builtins.tryEval (
+            (ournixLib.tier1ArtToModules {
+              id = "bad-art";
+              name = "Bad Art";
+              desktop = "plasma6";
+              apps = [ "evil-unlisted-pkg" ];
+            }).meta.id
+          );
+        in
+        {
+          eval-p1-vm = pkgs.writeText "eval-p1-vm"
+            self.nixosConfigurations.p1-vm.config.system.build.toplevel.drvPath;
+          eval-taichi = pkgs.writeText "eval-taichi"
+            self.nixosConfigurations.taichi.config.system.build.toplevel.drvPath;
+          eval-e2e-vm = pkgs.writeText "eval-e2e-vm"
+            self.nixosConfigurations.ournix-e2e-vm.config.system.build.toplevel.drvPath;
+          catalog-check = pkgs.runCommand "ournix-catalog-check" { } ''
+            test -s ${catalogJson}
+            ${pkgs.python3}/bin/python3 -m json.tool ${catalogJson} > /dev/null
+            ${if !conflictTest.success then "" else "echo 'Expected conflict test to fail' && exit 1"}
+            ${if tier1Valid.meta.id == "test-art" then "" else "echo 'Tier1 valid art failed' && exit 1"}
+            ${if !tier1InvalidTest.success then "" else "echo 'Expected invalid tier1 app to fail' && exit 1"}
+            touch $out
+          '';
+        };
     };
 }

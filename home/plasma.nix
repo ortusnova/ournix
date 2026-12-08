@@ -164,9 +164,6 @@
         "Switch to Desktop 4" = [ "Ctrl+F4" "Meta+F4" ];
         "Walk Through Windows" = [ "Alt+Tab" "Meta+Tab" ];
       };
-      "services/edp-recover.desktop" = {
-        "_launch" = "Display";
-      };
     };
 
     powerdevil = {
@@ -225,16 +222,6 @@
         Windows.TitlebarDoubleClickCommand = "Maximize (vertical only)";
         Xwayland.Scale = 1.9;
         "org.kde.kdecoration2".library = "org.kde.breeze";
-      };
-
-      kcminputrc."Libinput/11311/45/SNSL002D:00 2C2F:002D Touchpad" = {
-        ClickMethod = "ClickMethodAreas";
-        DisableWhileTyping = true;
-        NaturalScroll = false;
-        PointerAcceleration = "0.0";
-        PointerAccelerationProfile = "Flat";
-        TapAndDrag = false;
-        TapToClick = false;
       };
 
       # Disable KDE Welcome Center on first login as a belt-and-suspenders guard

@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ournix-frontend
+  namespace: ournix
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ournix-frontend
+  template:
+    metadata:
+      labels:
+        app: ournix-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: zot.lab/ournix/frontend:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: OURNIX_BACKEND_URL
+              value: http://ournix-backend.ournix.svc.cluster.local:8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ournix-frontend
+  namespace: ournix
+spec:
+  selector:
+    app: ournix-frontend
+  ports:
+    - port: 3000
+      targetPort: 3000
