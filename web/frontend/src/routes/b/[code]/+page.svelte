@@ -1,0 +1,86 @@
+<script lang="ts">
+  import type { BlueprintResponse } from '$lib/types';
+
+  let { data }: { data: { blueprint: BlueprintResponse } } = $props();
+  const bp = $derived(data.blueprint);
+
+  function copyCmd() {
+    navigator.clipboard?.writeText(`sudo ournix install --blueprint ${bp.shortCode} --yes`);
+  }
+</script>
+
+<div class="card hero-bp">
+  <div class="row-between">
+    <div>
+      <span class="badge badge-{bp.validation.cachePolicy}">{bp.validation.cachePolicy}</span>
+      <h1 style="margin: 0.45rem 0 0.25rem;">{bp.name}</h1>
+      <p class="muted">{bp.description || 'Shared Ournix Blueprint'} · by {bp.author}</p>
+    </div>
+    <div class="code-display">
+      <div class="muted small">INSTALL CODE</div>
+      <div class="big-code">{bp.shortCode}</div>
+    </div>
+  </div>
+
+  <div class="install-box">
+    <pre class="codebox" style="margin: 0; flex: 1;">sudo ournix install --blueprint {bp.shortCode} --yes</pre>
+    <button class="btn" onclick={copyCmd}>Copy Command</button>
+    <a class="btn btn-primary" href="/compose?fork={bp.shortCode}">Remix in Composer</a>
+    <a class="btn" href="/api/blueprints/{bp.shortCode}/flake.nix" download="{bp.shortCode}-flake.nix">Download flake.nix</a>
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-top: 1.25rem;">
+  <div class="card">
+    <h3>Resolved Axes</h3>
+    <ul class="axis-list">
+      <li><strong>Platform:</strong> <code>{bp.spec.platform}</code></li>
+      <li><strong>Profile:</strong> <code>{bp.spec.profile}</code></li>
+      <li><strong>Art Pack:</strong> <code>{bp.spec.tier1ArtId ?? bp.spec.art ?? 'none'}</code></li>
+      <li><strong>Machine:</strong> <code>{bp.spec.machine ?? 'auto-detect on live ISO'}</code></li>
+      <li><strong>Disk Layout:</strong> <code>{bp.spec.diskLayout}</code></li>
+      <li><strong>Compute:</strong> <code>{bp.spec.compute.join(', ') || 'none'}</code></li>
+      <li><strong>Effective Modules:</strong> <code>{bp.validation.effectiveModules.join(', ')}</code></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Generated <code>flake.nix</code></h3>
+    <pre class="codebox">{bp.flakeNix}</pre>
+  </div>
+</div>
+
+<style>
+  .muted { color: var(--muted); }
+  .small { font-size: 0.76rem; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .code-display {
+    text-align: center;
+    background: #090c12;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 0.65rem 1.25rem;
+  }
+  .big-code {
+    font-family: var(--mono);
+    font-size: 1.8rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+  }
+  .install-box {
+    display: flex;
+    gap: 0.65rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+  }
+  .axis-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+</style>
