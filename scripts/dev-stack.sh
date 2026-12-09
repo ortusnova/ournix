@@ -21,7 +21,46 @@ CACHE_PORT="${OURNIX_CACHE_PORT:-8085}"
 API_PORT="${OURNIX_API_PORT:-8000}"
 WEB_PORT="${OURNIX_WEB_PORT:-3000}"
 
-cmd="${1:-status}"
+usage() {
+  cat <<EOF
+Ournix local prototype stack manager (PostgreSQL, signed HTTP binary cache, FastAPI, SvelteKit).
+
+Usage:
+  $0 <command> [options]
+
+Commands:
+  start [--dev|--prod]   Start the local prototype stack (default: --dev hot-reload)
+  stop                   Stop all running stack services cleanly
+  restart [--dev|--prod] Restart the stack in the selected mode
+  status                 Show process status and active mode
+  init-cache             Populate local signed binary cache and build the E2E ISO
+  help, -h, --help       Show this help message and exit
+
+Start Options:
+  --dev                  Hot-reload workflow: uvicorn --reload + vite dev (default)
+  --prod                 Production build workflow: uvicorn + node build/ server
+  -h, --help             Show this help message and exit
+
+Environment Variables:
+  OURNIX_STACK_MODE      Default start mode ("dev" or "prod", default: dev)
+  OURNIX_WEB_PORT        SvelteKit frontend port (default: 3000)
+  OURNIX_API_PORT        FastAPI backend port (default: 8000)
+  OURNIX_CACHE_PORT      Local Nix binary cache HTTP port (default: 8085)
+
+Examples:
+  $0 start               Start with FastAPI + SvelteKit hot-reload enabled
+  $0 start --prod        Build production SvelteKit bundle and start stack
+  $0 status              Inspect running services and active mode
+  $0 stop                Stop all services
+EOF
+}
+
+cmd="${1:-}"
+if [[ -z "${cmd}" ]]; then
+  usage >&2
+  exit 1
+fi
+shift || true
 
 ensure_keys() {
   mkdir -p "${KEY_DIR}" "${ISO_DIR}" "${PID_DIR}"
@@ -142,9 +181,71 @@ PYEOF
   echo "==> ISO linked at ${ISO_DIR}/ournix-e2e-${OURNIX_ARCH}.iso"
 }
 
+port_in_use() {
+  local port="$1"
+  python3 - "${port}" <<'PYEOF'
+import socket, sys
+port = int(sys.argv[1])
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+    s.settimeout(0.2)
+    sys.exit(0 if s.connect_ex(("127.0.0.1", port)) == 0 else 1)
+PYEOF
+}
+
+check_port_available() {
+  local svc="$1"
+  local port="$2"
+  local pf="${PID_DIR}/${svc}.pid"
+  if [[ -f "${pf}" ]] && kill -0 "$(cat "${pf}")" 2>/dev/null; then
+    return 0
+  fi
+  if port_in_use "${port}"; then
+    echo "Error: 127.0.0.1:${port} (${svc}) is already in use by another process." >&2
+    echo "Stop the existing process or override the port via OURNIX_WEB_PORT / OURNIX_API_PORT / OURNIX_CACHE_PORT." >&2
+    return 1
+  fi
+}
+
 start_stack() {
+  local mode="${OURNIX_STACK_MODE:-dev}"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --dev)
+        mode="dev"
+        shift
+        ;;
+      --prod)
+        mode="prod"
+        shift
+        ;;
+      -h|--help|help)
+        usage
+        exit 0
+        ;;
+      *)
+        echo "Error: unknown option '$1' for start" >&2
+        echo "Run '$0 --help' for usage." >&2
+        exit 1
+        ;;
+    esac
+  done
+
+  if [[ "${mode}" != "dev" && "${mode}" != "prod" ]]; then
+    echo "Error: invalid mode '${mode}' (expected 'dev' or 'prod')" >&2
+    exit 1
+  fi
+
+  local mode_label="dev (hot-reload)"
+  [[ "${mode}" == "prod" ]] && mode_label="prod"
+
   ensure_keys
   mkdir -p "${PID_DIR}"
+
+  check_port_available cache "${CACHE_PORT}" || return 1
+  check_port_available api "${API_PORT}" || return 1
+  check_port_available web "${WEB_PORT}" || return 1
+
+  echo "${mode}" > "${PID_DIR}/mode"
 
   "${REPO_ROOT}/scripts/pg-local.sh" start
 
@@ -164,44 +265,60 @@ start_stack() {
   else
     local pubkey=""
     [[ -f "${PUB_KEY}" ]] && pubkey="$(cat "${PUB_KEY}")"
+    local -a uvicorn_args=(ournix_api.main:app --host 127.0.0.1 --port "${API_PORT}")
+    if [[ "${mode}" == "dev" ]]; then
+      uvicorn_args+=(--reload --reload-dir "${REPO_ROOT}/web/backend/ournix_api")
+    fi
     setsid env \
       OURNIX_CATALOG_PATH="${CATALOG_JSON}" \
       OURNIX_ISO_DIR="${ISO_DIR}" \
       OURNIX_CACHE_URL="http://127.0.0.1:${CACHE_PORT}" \
       OURNIX_CACHE_PUBKEY="${pubkey}" \
       uv run --offline --directory "${REPO_ROOT}/web/backend" \
-      uvicorn ournix_api.main:app --host 127.0.0.1 --port "${API_PORT}" \
+      uvicorn "${uvicorn_args[@]}" \
       </dev/null >"${CACHE_DIR}/api.log" 2>&1 &
     echo $! > "${PID_DIR}/api.pid"
-    echo "Started FastAPI on http://127.0.0.1:${API_PORT}"
+    echo "Started FastAPI [${mode_label}] on http://127.0.0.1:${API_PORT}"
   fi
 
   # 3. SvelteKit frontend
-  if [[ ! -d "${REPO_ROOT}/web/frontend/build" ]]; then
-    echo "Building SvelteKit frontend..."
-    (cd "${REPO_ROOT}/web/frontend" && npm run build)
-  fi
   if [[ -f "${PID_DIR}/web.pid" ]] && kill -0 "$(cat "${PID_DIR}/web.pid")" 2>/dev/null; then
     echo "SvelteKit already running on 127.0.0.1:${WEB_PORT}"
   else
-    setsid env \
-      HOST=127.0.0.1 \
-      PORT="${WEB_PORT}" \
-      OURNIX_BACKEND_URL="http://127.0.0.1:${API_PORT}" \
-      node "${REPO_ROOT}/web/frontend/build" \
-      </dev/null >"${CACHE_DIR}/web.log" 2>&1 &
+    if [[ "${mode}" == "dev" ]]; then
+      setsid env \
+        OURNIX_BACKEND_URL="http://127.0.0.1:${API_PORT}" \
+        npm --prefix "${REPO_ROOT}/web/frontend" run dev -- \
+        --host 127.0.0.1 --port "${WEB_PORT}" --strictPort \
+        </dev/null >"${CACHE_DIR}/web.log" 2>&1 &
+    else
+      if [[ ! -d "${REPO_ROOT}/web/frontend/build" ]]; then
+        echo "Building SvelteKit frontend..."
+        (cd "${REPO_ROOT}/web/frontend" && npm run build)
+      fi
+      setsid env \
+        HOST=127.0.0.1 \
+        PORT="${WEB_PORT}" \
+        OURNIX_BACKEND_URL="http://127.0.0.1:${API_PORT}" \
+        node "${REPO_ROOT}/web/frontend/build" \
+        </dev/null >"${CACHE_DIR}/web.log" 2>&1 &
+    fi
     echo $! > "${PID_DIR}/web.pid"
-    echo "Started SvelteKit on http://127.0.0.1:${WEB_PORT}"
+    echo "Started SvelteKit [${mode_label}] on http://127.0.0.1:${WEB_PORT}"
   fi
 
   for _ in $(seq 30); do
+    if ! kill -0 "$(cat "${PID_DIR}/api.pid")" 2>/dev/null || ! kill -0 "$(cat "${PID_DIR}/web.pid")" 2>/dev/null; then
+      echo "Error: a stack service exited unexpectedly during startup; inspect ${CACHE_DIR}/*.log" >&2
+      return 1
+    fi
     if curl -sf "http://127.0.0.1:${API_PORT}/api/health" >/dev/null \
-       && curl -sf "http://127.0.0.1:${WEB_PORT}/" >/dev/null \
-       && curl -sf "http://127.0.0.1:${CACHE_PORT}/nix-cache-info" >/dev/null 2>&1 || true; then
-      if curl -sf "http://127.0.0.1:${API_PORT}/api/health" >/dev/null && curl -sf "http://127.0.0.1:${WEB_PORT}/" >/dev/null; then
-        echo "Ournix prototype stack is UP!"
-        return 0
-      fi
+       && curl -sf "http://127.0.0.1:${WEB_PORT}/" >/dev/null; then
+      echo "Ournix prototype stack is UP (${mode_label})!"
+      echo "  Web UI:       http://127.0.0.1:${WEB_PORT}"
+      echo "  API:          http://127.0.0.1:${API_PORT}/api/health"
+      echo "  Binary Cache: http://127.0.0.1:${CACHE_PORT}"
+      return 0
     fi
     sleep 0.5
   done
@@ -232,11 +349,21 @@ stop_stack() {
   stop_pid web
   stop_pid api
   stop_pid cache
+  rm -f "${PID_DIR}/mode"
   "${REPO_ROOT}/scripts/pg-local.sh" stop >/dev/null 2>&1 || true
   echo "Ournix prototype stack stopped."
 }
 
 status_stack() {
+  if [[ -f "${PID_DIR}/mode" ]]; then
+    local m
+    m="$(cat "${PID_DIR}/mode")"
+    if [[ "${m}" == "dev" ]]; then
+      echo "mode: dev (hot-reload)"
+    else
+      echo "mode: ${m}"
+    fi
+  fi
   for svc in cache api web; do
     local pf="${PID_DIR}/${svc}.pid"
     if [[ -f "${pf}" ]] && kill -0 "$(cat "${pf}")" 2>/dev/null; then
@@ -249,12 +376,39 @@ status_stack() {
 }
 
 case "${cmd}" in
-  init-cache) populate_cache ;;
-  start) start_stack ;;
-  stop) stop_stack ;;
-  status) status_stack ;;
+  init-cache)
+    if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+      usage
+      exit 0
+    fi
+    populate_cache
+    ;;
+  start) start_stack "$@" ;;
+  stop)
+    if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+      usage
+      exit 0
+    fi
+    stop_stack
+    ;;
+  restart)
+    stop_stack
+    start_stack "$@"
+    ;;
+  status)
+    if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+      usage
+      exit 0
+    fi
+    status_stack
+    ;;
+  help|-h|--help)
+    usage
+    ;;
   *)
-    echo "Usage: $0 {init-cache|start|stop|status}" >&2
+    echo "Error: unknown command '${cmd}'" >&2
+    echo >&2
+    usage >&2
     exit 1
     ;;
 esac
