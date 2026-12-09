@@ -71,6 +71,11 @@
     <div class="grid grid-3">
       {#each [...catalog.art, ...(catalog.communityArt ?? [])].slice(0, 3) as art}
         <div class="card">
+          {#if art.preview.screenshots?.[0]}
+            <a href="/art" class="home-shot-link">
+              <img src={art.preview.screenshots[0]} alt="{art.name} preview" class="home-shot-img" />
+            </a>
+          {/if}
           <div class="row-between">
             <strong>{art.name}</strong>
             <span class="badge badge-{art.cachePolicy}">{art.cachePolicy}</span>
@@ -173,5 +178,20 @@
   .bp-card:hover {
     border-color: var(--accent);
     text-decoration: none;
+  }
+  .home-shot-link {
+    display: block;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 0.65rem;
+    background: #090c12;
+  }
+  .home-shot-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 </style>

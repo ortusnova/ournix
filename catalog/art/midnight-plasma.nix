@@ -20,7 +20,7 @@
       palette = [ "#1b1e20" "#232629" "#3daee9" "#fcfcfc" ];
       fonts = [ "Noto Sans" "JetBrainsMono Nerd Font" ];
       apps = [ "firefox" "alacritty" "konsole" "dolphin" "kate" ];
-      screenshots = [ ];
+      screenshots = [ "/screenshots/midnight-plasma.svg" ];
     };
   };
 

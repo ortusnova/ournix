@@ -20,7 +20,7 @@
       palette = [ "#282828" "#3c3836" "#fabd2f" "#83a598" ];
       fonts = [ "Noto Sans" "Hack" ];
       apps = [ "neovim" "tmux" "zsh" "fzf" "eza" "ripgrep" ];
-      screenshots = [ ];
+      screenshots = [ "/screenshots/minimal-terminal.svg" ];
     };
   };
 }

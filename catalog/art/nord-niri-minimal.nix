@@ -20,7 +20,7 @@
       palette = [ "#2e3440" "#3b4252" "#88c0d0" "#a3be8c" ];
       fonts = [ "Noto Sans" "JetBrainsMono Nerd Font" ];
       apps = [ "firefox" "alacritty" "waybar" "fuzzel" "mako" ];
-      screenshots = [ ];
+      screenshots = [ "/screenshots/nord-niri-minimal.svg" ];
     };
   };
 

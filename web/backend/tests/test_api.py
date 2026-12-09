@@ -29,7 +29,10 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     iso_dir = tmp_path / "isos"
     iso_dir.mkdir()
     (iso_dir / "ournix-generic-test.iso").write_bytes(b"ISO9660_DUMMY_PAYLOAD")
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
     monkeypatch.setenv("OURNIX_ISO_DIR", str(iso_dir))
+    monkeypatch.setenv("OURNIX_UPLOAD_DIR", str(upload_dir))
     monkeypatch.setenv("OURNIX_CACHE_URL", "http://127.0.0.1:8085")
     monkeypatch.setenv("OURNIX_CACHE_PUBKEY", "ournix-local-1:TESTKEY==")
     with TestClient(app) as c:
@@ -404,3 +407,71 @@ def test_composable_tier1_theme_and_cross_wm_stacking(client: TestClient) -> Non
     assert bp_from_art.json()["validation"]["effectiveWm"] == "niri"
     assert bp_from_art.json()["validation"]["effectiveShell"] == "waybar-fuzzel-mako"
     assert bp_from_art.json()["validation"]["effectiveTheme"] == "dracula-remix"
+
+
+def test_screenshot_upload_and_community_art_screenshots(client: TestClient) -> None:
+    # 1. Curated catalog packs ship screenshot previews
+    cat = client.get("/api/catalog").json()
+    assert all(len(a["preview"].get("screenshots", [])) >= 1 for a in cat["art"])
+
+    # 2. Reject invalid non-image upload
+    bad_up = client.post(
+        "/api/uploads/screenshot",
+        files={"file": ("not-image.txt", b"hello world", "text/plain")},
+    )
+    assert bad_up.status_code == 422
+
+    # 3. Upload valid minimal PNG
+    minimal_png = (
+        b"\x89PNG\r\n\x1a\n"
+        b"\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde"
+        b"\x00\x00\x00\x0cIDATx\x9cc`\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\xc9\xfe\x92\xef"
+        b"\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+    up = client.post(
+        "/api/uploads/screenshot",
+        files={"file": ("desktop.png", minimal_png, "image/png")},
+    )
+    assert up.status_code == 201, up.text
+    shot_url = up.json()["url"]
+    assert shot_url.startswith("/api/uploads/")
+
+    fetched = client.get(shot_url)
+    assert fetched.status_code == 200
+    assert fetched.content == minimal_png
+
+    # 4. Reject unsafe screenshot URL scheme in Art creation
+    bad_art = client.post(
+        "/api/art",
+        json={
+            "id": "xss-art",
+            "name": "Bad Shot",
+            "wm": "niri",
+            "shell": "waybar-fuzzel-mako",
+            "themeId": "nord-frost",
+            "screenshots": ["javascript:alert(1)"],
+        },
+    )
+    assert bad_art.status_code == 422
+
+    # 5. Create Community Art Showcase with uploaded screenshot and inspect catalog
+    good_art = client.post(
+        "/api/art",
+        json={
+            "id": "brian-nord-shot",
+            "name": "Nord With Shot",
+            "description": "Uploaded screenshot showcase",
+            "author": "brian",
+            "wm": "niri",
+            "shell": "waybar-fuzzel-mako",
+            "themeId": "nord-frost",
+            "apps": ["firefox", "alacritty"],
+            "screenshots": [shot_url],
+        },
+    )
+    assert good_art.status_code == 201, good_art.text
+    assert good_art.json()["screenshots"] == [shot_url]
+
+    cat2 = client.get("/api/catalog").json()
+    matched = next(a for a in cat2["communityArt"] if a["id"] == "brian-nord-shot")
+    assert matched["preview"]["screenshots"] == [shot_url]

@@ -72,6 +72,7 @@ class Tier1ArtCreate(CamelModel):
     konsole_color_scheme: str = Field(default="GreenOnBlack", alias="konsoleColorScheme")
     palette: list[str] = Field(default_factory=lambda: ["#1b1e20", "#232629", "#3daee9", "#2ecc71"])
     apps: list[str] = Field(default_factory=list)
+    screenshots: list[str] = Field(default_factory=list, max_length=6)
 
 
 class Tier1ArtResponse(CamelModel):
@@ -86,6 +87,7 @@ class Tier1ArtResponse(CamelModel):
     tier1_theme_id: str | None = Field(default=None, alias="tier1ThemeId")
     spec: dict[str, Any]
     preview_palette: list[str] = Field(alias="previewPalette")
+    screenshots: list[str] = Field(default_factory=list)
     likes_count: int = Field(alias="likesCount")
     created_at: datetime = Field(alias="createdAt")
 

@@ -347,6 +347,7 @@ start_stack() {
     setsid env \
       OURNIX_CATALOG_PATH="${CATALOG_JSON}" \
       OURNIX_ISO_DIR="${ISO_DIR}" \
+      OURNIX_UPLOAD_DIR="${CACHE_DIR}/uploads" \
       OURNIX_CACHE_URL="http://127.0.0.1:${CACHE_PORT}" \
       OURNIX_CACHE_PUBKEY="${pubkey}" \
       uv run --offline --directory "${REPO_ROOT}/web/backend" \

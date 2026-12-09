@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="bg-mid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#14181f"/>
+      <stop offset="55%" stop-color="#1b2638"/>
+      <stop offset="100%" stop-color="#111419"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#bg-mid)"/>
+  <circle cx="640" cy="340" r="290" fill="#3daee9" opacity="0.08"/>
+
+  <!-- Floating Window 1: Kate / Nix Editor -->
+  <g>
+    <rect x="76" y="54" width="610" height="450" rx="8" fill="#1b1e20" stroke="#31363b" stroke-width="2"/>
+    <rect x="76" y="54" width="610" height="32" rx="8" fill="#232629"/>
+    <rect x="76" y="76" width="610" height="10" fill="#232629"/>
+    <text x="94" y="75" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" font-weight="600">Kate — flake.nix</text>
+    <text x="100" y="116" fill="#9aa5b1" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">1  ournix.lib.mkSystem {</text>
+    <text x="100" y="140" fill="#3daee9" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">2    hostname = "workstation";</text>
+    <text x="100" y="164" fill="#3daee9" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">3    wm       = "kwin";</text>
+    <text x="100" y="188" fill="#2ecc71" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">4    shell    = "plasma-minimal";</text>
+    <text x="100" y="212" fill="#fcfcfc" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">5    theme    = "midnight-breeze";</text>
+    <text x="100" y="236" fill="#9aa5b1" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">6  }</text>
+  </g>
+
+  <!-- Floating Window 2: Alacritty / Konsole (Active) -->
+  <g>
+    <rect x="490" y="148" width="710" height="465" rx="8" fill="#16191c" stroke="#3daee9" stroke-width="2"/>
+    <rect x="490" y="148" width="710" height="32" rx="8" fill="#232629"/>
+    <rect x="490" y="170" width="710" height="10" fill="#232629"/>
+    <text x="508" y="169" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" font-weight="600">Alacritty — Midnight Breeze Plasma (Stock Cached)</text>
+    <text x="514" y="212" fill="#3daee9" font-family="JetBrainsMono Nerd Font, monospace" font-size="14">$ ournix scan</text>
+    <text x="514" y="242" fill="#fcfcfc" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">Arch: x86_64 | Platform: x86_64-systemd-boot</text>
+    <text x="514" y="266" fill="#2ecc71" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">Cache Policy: nixos-cache (100% cache.nixos.org)</text>
+    <text x="514" y="290" fill="#9aa5b1" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">WM: kwin | Shell: plasma-minimal | Theme: midnight-breeze</text>
+  </g>
+
+  <!-- Stock Bottom Plasma 6 Panel (Breeze Dark) -->
+  <rect x="0" y="676" width="1280" height="44" fill="#232629"/>
+  <rect x="0" y="676" width="1280" height="1" fill="#3daee9" opacity="0.5"/>
+  <circle cx="24" cy="698" r="11" fill="#3daee9"/>
+  <text x="24" y="702" text-anchor="middle" fill="#1b1e20" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700">K</text>
+  <rect x="52" y="684" width="160" height="28" rx="4" fill="#31363b"/>
+  <text x="64" y="702" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="11">Kate — flake.nix</text>
+  <rect x="220" y="684" width="175" height="28" rx="4" fill="#3daee9" opacity="0.25" stroke="#3daee9"/>
+  <text x="232" y="702" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="11">Alacritty — zsh</text>
+  <text x="1150" y="702" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" font-weight="600">15:42  Dec 9</text>
+</svg>

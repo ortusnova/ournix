@@ -20,7 +20,7 @@
       palette = [ "#eff0f1" "#232629" "#3daee9" "#2ecc71" ];
       fonts = [ "Noto Sans" "DejaVuSansM Nerd Font Mono" ];
       apps = [ "firefox" "chromium" "konsole" "wezterm" "dolphin" "kate" ];
-      screenshots = [ ];
+      screenshots = [ "/screenshots/arches-breeze-3col.svg" ];
     };
   };
 

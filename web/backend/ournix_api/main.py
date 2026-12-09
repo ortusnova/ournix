@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import secrets
 import string
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from sqlalchemy import desc, select, text
@@ -79,6 +81,7 @@ def _art_to_response(art: ArtPack) -> Tier1ArtResponse:
         tier1ThemeId=art.tier1_theme_id,
         spec=art.spec,
         previewPalette=art.preview_palette,
+        screenshots=list(art.spec.get("screenshots", [])),
         likesCount=art.likes_count,
         createdAt=art.created_at,
     )
@@ -242,7 +245,7 @@ def get_catalog(db: Session = Depends(get_db)):
                     row.spec.get("fontMono", "JetBrainsMono Nerd Font"),
                 ],
                 "apps": row.spec.get("apps", []),
-                "screenshots": [],
+                "screenshots": row.spec.get("screenshots", []),
             },
             "spec": row.spec,
         }
@@ -559,6 +562,67 @@ def list_hardware_submissions(
 
 def _iso_dir() -> Path:
     return Path(os.environ.get("OURNIX_ISO_DIR", "/tmp/ournix-isos"))
+
+
+def _upload_dir() -> Path:
+    return Path(os.environ.get("OURNIX_UPLOAD_DIR", "/tmp/ournix-uploads"))
+
+
+MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024
+ALLOWED_UPLOAD_FILENAME = re.compile(r"^[a-f0-9-]+\.(png|jpg|jpeg|webp)$")
+
+
+def _detect_image_ext(data: bytes, content_type: str | None) -> str | None:
+    if data.startswith(b"\x89PNG\r\n\x1a\n") and content_type in (None, "", "image/png"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff") and content_type in (None, "", "image/jpeg", "image/jpg"):
+        return "jpg"
+    if (
+        len(data) >= 12
+        and data[:4] == b"RIFF"
+        and data[8:12] == b"WEBP"
+        and content_type in (None, "", "image/webp")
+    ):
+        return "webp"
+    return None
+
+
+@app.post("/api/uploads/screenshot", status_code=201)
+async def upload_screenshot(file: UploadFile = File(...)):
+    data = await file.read(MAX_SCREENSHOT_BYTES + 1)
+    if len(data) > MAX_SCREENSHOT_BYTES:
+        raise HTTPException(status_code=413, detail="Screenshot exceeds 5 MiB limit")
+    ext = _detect_image_ext(data, file.content_type)
+    if ext is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Unsupported image format; upload a valid PNG, JPEG, or WebP file",
+        )
+    upload_dir = _upload_dir()
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}.{ext}"
+    (upload_dir / filename).write_bytes(data)
+    return {
+        "url": f"/api/uploads/{filename}",
+        "filename": filename,
+        "sizeBytes": len(data),
+    }
+
+
+@app.get("/api/uploads/{filename}")
+def get_uploaded_screenshot(filename: str):
+    if not ALLOWED_UPLOAD_FILENAME.match(filename):
+        raise HTTPException(status_code=400, detail="Invalid screenshot filename")
+    target = _upload_dir() / filename
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Screenshot not found")
+    media_types = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+    }
+    return FileResponse(target, media_type=media_types.get(target.suffix.lower()))
 
 
 @app.get("/api/isos")

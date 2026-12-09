@@ -169,6 +169,7 @@ export interface ArtUnit {
     palette: string[];
     fonts: string[];
     apps: string[];
+    screenshots?: string[];
   };
 }
 

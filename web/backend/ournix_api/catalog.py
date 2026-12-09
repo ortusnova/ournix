@@ -161,6 +161,14 @@ def validate_tier1_art(
     if bad_apps:
         errors.append(f"Disallowed Tier-1 apps: {', '.join(bad_apps)}")
 
+    for url in spec.screenshots:
+        if len(url) > 512 or not url.startswith(
+            ("/screenshots/", "/api/uploads/", "https://", "http://")
+        ):
+            errors.append(
+                f"Invalid screenshot URL '{url}': must be an uploaded /api/uploads/ path or http(s) URL"
+            )
+
     return errors
 
 

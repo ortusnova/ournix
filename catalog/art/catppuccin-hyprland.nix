@@ -20,7 +20,7 @@
       palette = [ "#1e1e2e" "#313244" "#89b4fa" "#cba6f7" ];
       fonts = [ "Noto Sans" "JetBrainsMono Nerd Font" ];
       apps = [ "firefox" "alacritty" "waybar" "fuzzel" "mako" ];
-      screenshots = [ ];
+      screenshots = [ "/screenshots/catppuccin-hyprland.svg" ];
     };
   };
 

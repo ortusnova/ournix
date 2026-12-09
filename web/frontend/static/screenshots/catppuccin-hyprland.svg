@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="bg-ctp" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#181825"/>
+      <stop offset="50%" stop-color="#1e1e2e"/>
+      <stop offset="100%" stop-color="#28223a"/>
+    </linearGradient>
+    <linearGradient id="hypr-border" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#89b4fa"/>
+      <stop offset="100%" stop-color="#cba6f7"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#bg-ctp)"/>
+
+  <!-- Top Waybar (Catppuccin Mocha) -->
+  <rect x="0" y="0" width="1280" height="36" fill="#1e1e2e"/>
+  <rect x="0" y="34" width="1280" height="2" fill="#89b4fa"/>
+  <rect x="10" y="5" width="144" height="24" rx="10" fill="#313244"/>
+  <text x="24" y="21" fill="#cdd6f4" font-family="Noto Sans, sans-serif" font-size="11" font-weight="600">Wed Dec 9  15:42</text>
+  <text x="580" y="22" fill="#cba6f7" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700">hyprland · rounding 10px</text>
+  <rect x="1040" y="5" width="76" height="24" rx="10" fill="#313244"/>
+  <text x="1052" y="21" fill="#a6e3a1" font-family="Noto Sans, sans-serif" font-size="11">VOL 80%</text>
+  <rect x="1122" y="5" width="146" height="24" rx="10" fill="#313244"/>
+  <text x="1136" y="21" fill="#89b4fa" font-family="Noto Sans, sans-serif" font-size="11">Catppuccin Mocha</text>
+
+  <!-- Left Master Tile (Hyprland gradient border, rx=10) -->
+  <rect x="14" y="50" width="660" height="654" rx="10" fill="#181825" stroke="url(#hypr-border)" stroke-width="3"/>
+  <text x="34" y="84" fill="#cba6f7" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">Alacritty — nvim ~/.config/hypr/hyprland.conf</text>
+  <text x="34" y="122" fill="#89b4fa" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">general {</text>
+  <text x="34" y="148" fill="#cdd6f4" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">  col.active_border = rgb(89b4fa) rgb(cba6f7) 45deg</text>
+  <text x="34" y="174" fill="#a6e3a1" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">  gaps_out = 8</text>
+  <text x="34" y="200" fill="#f9e2af" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">  rounding = 10</text>
+  <text x="34" y="226" fill="#89b4fa" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">}</text>
+
+  <!-- Top-Right Stack Tile (btop telemetry) -->
+  <rect x="688" y="50" width="578" height="320" rx="10" fill="#1e1e2e" stroke="#313244" stroke-width="2"/>
+  <text x="708" y="82" fill="#89b4fa" font-family="JetBrainsMono Nerd Font, monospace" font-size="13" font-weight="700">btop — CPU 14% · MEM 4.8G / 64G</text>
+  <polyline points="708,240 760,210 810,226 865,175 920,195 975,155 1030,180 1090,140 1150,165 1230,132"
+            fill="none" stroke="#a6e3a1" stroke-width="3"/>
+  <polyline points="708,295 770,280 830,260 900,275 960,245 1020,255 1100,235 1230,228"
+            fill="none" stroke="#cba6f7" stroke-width="2.5"/>
+
+  <!-- Bottom-Right Stack Tile -->
+  <rect x="688" y="384" width="578" height="320" rx="10" fill="#1e1e2e" stroke="#313244" stroke-width="2"/>
+  <text x="708" y="416" fill="#cdd6f4" font-family="Noto Sans, sans-serif" font-size="13" font-weight="600">Firefox — Ournix Composable Desktop Hub</text>
+  <rect x="708" y="438" width="538" height="240" rx="10" fill="#313244"/>
+  <rect x="728" y="460" width="90" height="22" rx="6" fill="#89b4fa"/>
+  <rect x="828" y="460" width="90" height="22" rx="6" fill="#cba6f7"/>
+  <rect x="928" y="460" width="90" height="22" rx="6" fill="#a6e3a1"/>
+  <rect x="1028" y="460" width="90" height="22" rx="6" fill="#f38ba8"/>
+</svg>

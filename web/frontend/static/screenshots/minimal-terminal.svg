@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <rect width="1280" height="720" fill="#282828"/>
+
+  <!-- Left Tmux Pane: Neovim flake.nix -->
+  <rect x="16" y="16" width="616" height="652" fill="#282828" stroke="#fabd2f" stroke-width="2"/>
+  <text x="32" y="44" fill="#fabd2f" font-family="Hack, monospace" font-size="14" font-weight="700">NVIM  flake.nix (Gruvbox Warm Dark)</text>
+  <text x="32" y="84" fill="#a89984" font-family="Hack, monospace" font-size="13"> 1  ournix.lib.mkSystem {</text>
+  <text x="32" y="110" fill="#ebdbb2" font-family="Hack, monospace" font-size="13"> 2    hostname = "taichi";</text>
+  <text x="32" y="136" fill="#ebdbb2" font-family="Hack, monospace" font-size="13"> 3    profile  = "llm-inference";</text>
+  <text x="32" y="162" fill="#83a598" font-family="Hack, monospace" font-size="13"> 4    wm       = "none";</text>
+  <text x="32" y="188" fill="#b8bb26" font-family="Hack, monospace" font-size="13"> 5    shell    = "terminal-tmux-zsh";</text>
+  <text x="32" y="214" fill="#fabd2f" font-family="Hack, monospace" font-size="13"> 6    theme    = "gruvbox-dark";</text>
+  <text x="32" y="240" fill="#a89984" font-family="Hack, monospace" font-size="13"> 7  }</text>
+  <rect x="18" y="638" width="612" height="28" fill="#3c3836"/>
+  <text x="30" y="657" fill="#b8bb26" font-family="Hack, monospace" font-size="12" font-weight="700">NORMAL  flake.nix[+]                          nix  6:1</text>
+
+  <!-- Top-Right Tmux Pane: Bullet-Train Zsh & ournix scan -->
+  <rect x="644" y="16" width="620" height="320" fill="#282828" stroke="#a89984" stroke-width="1.5"/>
+  <rect x="660" y="34" width="128" height="22" rx="3" fill="#fabd2f"/>
+  <text x="672" y="49" fill="#282828" font-family="Hack, monospace" font-size="12" font-weight="700">brian@taichi</text>
+  <rect x="794" y="34" width="132" height="22" rx="3" fill="#83a598"/>
+  <text x="806" y="49" fill="#282828" font-family="Hack, monospace" font-size="12" font-weight="700">~/dev/nixos</text>
+  <text x="660" y="82" fill="#b8bb26" font-family="Hack, monospace" font-size="13">$ ournix scan</text>
+  <text x="660" y="112" fill="#ebdbb2" font-family="Hack, monospace" font-size="12">Machine: asrock-x870-taichi | Quirks: [amd-x3d]</text>
+  <text x="660" y="138" fill="#fabd2f" font-family="Hack, monospace" font-size="12">Compute: [amd-vulkan, amd-rocm]</text>
+  <text x="660" y="164" fill="#83a598" font-family="Hack, monospace" font-size="12">SSH:     key-only (headless server)</text>
+
+  <!-- Bottom-Right Tmux Pane: eza / ripgrep -->
+  <rect x="644" y="348" width="620" height="320" fill="#282828" stroke="#a89984" stroke-width="1.5"/>
+  <text x="660" y="378" fill="#fe8019" font-family="Hack, monospace" font-size="13">$ eza -la catalog/</text>
+  <text x="660" y="410" fill="#83a598" font-family="Hack, monospace" font-size="12">drwxr-xr-x  art/      drwxr-xr-x  wms/</text>
+  <text x="660" y="434" fill="#83a598" font-family="Hack, monospace" font-size="12">drwxr-xr-x  shells/   drwxr-xr-x  themes/</text>
+  <text x="660" y="458" fill="#83a598" font-family="Hack, monospace" font-size="12">drwxr-xr-x  quirks/   drwxr-xr-x  compute/</text>
+
+  <!-- Tmux Bottom Status Bar (Gruvbox Surface + Gold Active Badge) -->
+  <rect x="0" y="684" width="1280" height="36" fill="#3c3836"/>
+  <rect x="0" y="684" width="124" height="36" fill="#fabd2f"/>
+  <text x="16" y="707" fill="#282828" font-family="Hack, monospace" font-size="14" font-weight="700"> ournix </text>
+  <text x="144" y="707" fill="#ebdbb2" font-family="Hack, monospace" font-size="13">0:zsh*  1:services  2:logs</text>
+  <text x="1068" y="707" fill="#b8bb26" font-family="Hack, monospace" font-size="13">15:42  taichi</text>
+</svg>

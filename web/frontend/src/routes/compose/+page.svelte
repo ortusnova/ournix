@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
+  import DesktopPreview from '$lib/components/DesktopPreview.svelte';
   import type {
     ArtUnit,
     BlueprintResponse,
@@ -106,6 +107,24 @@
   const compatibleModules = $derived((catalog?.modules ?? []).filter(supportsCurrentSystem));
   const compatibleMachines = $derived((catalog?.machines ?? []).filter(supportsCurrentSystem));
   const compatibleDiskLayouts = $derived((catalog?.diskLayouts ?? []).filter(supportsCurrentSystem));
+
+  const activeThemeUnit = $derived<ThemeUnit | null>(
+    spec.tier1ThemeId
+      ? (catalog?.communityThemes ?? []).find((t) => t.id === spec.tier1ThemeId) ?? null
+      : allThemes.find((t) => t.id === spec.theme) ?? null
+  );
+
+  const matchingCuratedArt = $derived<ArtUnit | null>(
+    spec.art && !spec.tier1ThemeId
+      ? (catalog?.art ?? []).find(
+          (a) =>
+            a.id === spec.art &&
+            (a.wm ?? null) === spec.wm &&
+            (a.shell ?? null) === spec.shell &&
+            (a.theme ?? null) === spec.theme
+        ) ?? null
+      : null
+  );
 
   function ensureShellCompatibleWithWm(wmId: string) {
     if (!catalog) return;
@@ -458,6 +477,39 @@
         Visual Theme freely.
       </p>
 
+      <div class="live-compose-preview">
+        <div class="live-preview-box">
+          {#if matchingCuratedArt?.preview.screenshots?.[0]}
+            <img
+              src={matchingCuratedArt.preview.screenshots[0]}
+              alt="{matchingCuratedArt.name} preview"
+              style="width: 100%; height: 100%; object-fit: cover; display: block;"
+            />
+          {:else}
+            <DesktopPreview
+              wm={spec.wm ?? 'none'}
+              shell={spec.shell ?? 'terminal-tmux-zsh'}
+              palette={activeThemeUnit?.palette ?? {}}
+              rounding={activeThemeUnit?.rounding ?? 6}
+              fontUi={activeThemeUnit?.fonts?.ui ?? 'Noto Sans'}
+              fontMono={activeThemeUnit?.fonts?.mono ?? 'JetBrainsMono Nerd Font'}
+              label={activeThemeUnit?.name ?? spec.theme ?? 'Custom Stack'}
+            />
+          {/if}
+        </div>
+        <div class="live-preview-meta">
+          <div class="small muted">ACTIVE STACK PREVIEW</div>
+          <div style="font-weight: 700; margin: 0.2rem 0 0.45rem;">
+            {spec.wm} &times; {spec.shell} &times; {activeThemeUnit?.name ?? spec.tier1ThemeId ?? spec.theme}
+          </div>
+          <div class="small muted">
+            {matchingCuratedArt
+              ? 'Showing curated showcase screenshot. Swap any WM, Shell, or Theme to preview remixes live.'
+              : 'Live vector preview reflects your composed WM, Shell geometry, palette, and corner rounding.'}
+          </div>
+        </div>
+      </div>
+
       <div class="presets-bar">
         <span class="muted small" style="font-weight: 600;">Quick Showcases:</span>
         {#each compatibleShowcases as preset}
@@ -689,6 +741,29 @@
     flex-wrap: wrap;
     gap: 0.45rem;
     align-items: center;
+  }
+  .live-compose-preview {
+    display: grid;
+    grid-template-columns: minmax(240px, 340px) 1fr;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.75rem;
+    margin-bottom: 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #0d111a;
+  }
+  @media (max-width: 720px) {
+    .live-compose-preview {
+      grid-template-columns: 1fr;
+    }
+  }
+  .live-preview-box {
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #090c12;
   }
   .preset-btn {
     padding: 0.3rem 0.65rem;
