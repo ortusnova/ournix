@@ -16,7 +16,10 @@ def reset_db():
     init_db()
     with engine.begin() as conn:
         conn.execute(
-            text("TRUNCATE TABLE blueprints, art_packs, hardware_submissions RESTART IDENTITY CASCADE")
+            text(
+                "TRUNCATE TABLE blueprints, theme_packs, art_packs, hardware_submissions "
+                "RESTART IDENTITY CASCADE"
+            )
         )
     yield
 
@@ -256,3 +259,148 @@ def test_multi_arch_platforms_and_cross_arch_validation(client: TestClient) -> N
     )
     assert bad_arch.status_code == 422
     assert any("aarch64-linux" in msg for msg in bad_arch.json()["detail"])
+
+
+def test_composable_tier1_theme_and_cross_wm_stacking(client: TestClient) -> None:
+    # 1. Invalid hex color rejected on Tier-1 theme
+    bad_theme = client.post(
+        "/api/themes",
+        json={
+            "id": "bad-hex",
+            "name": "Bad Hex",
+            "polarity": "dark",
+            "palette": {"bg": "not-a-color"},
+        },
+    )
+    assert bad_theme.status_code == 422
+
+    # 2. Publish valid Community Tier-1 Theme
+    good_theme = client.post(
+        "/api/themes",
+        json={
+            "id": "dracula-remix",
+            "name": "Dracula Remix",
+            "description": "Purple night palette stackable on Plasma, Niri, or Hyprland",
+            "author": "alice",
+            "polarity": "dark",
+            "palette": {
+                "bg": "#282a36",
+                "surface": "#44475a",
+                "fg": "#f8f8f2",
+                "muted": "#6272a4",
+                "accent": "#bd93f9",
+                "accent2": "#ff79c6",
+                "success": "#50fa7b",
+                "warning": "#f1fa8c",
+                "urgent": "#ff5555",
+            },
+            "fontUi": "Noto Sans",
+            "fontMono": "JetBrainsMono Nerd Font",
+            "iconTheme": "Papirus-Dark",
+            "cursorTheme": "Bibata-Modern-Ice",
+            "rounding": 8,
+        },
+    )
+    assert good_theme.status_code == 201, good_theme.text
+
+    like_resp = client.post("/api/themes/dracula-remix/like")
+    assert like_resp.status_code == 200
+    assert like_resp.json()["likesCount"] == 1
+
+    cat = client.get("/api/catalog").json()
+    assert len(cat["wms"]) >= 5
+    assert len(cat["shells"]) >= 4
+    assert len(cat["themes"]) >= 5
+    assert any(t["id"] == "dracula-remix" for t in cat["communityThemes"])
+
+    # 3. Stack the same community Tier-1 theme onto Niri + Waybar AND onto KWin + Plasma 3-col
+    for wm, shell in [
+        ("niri", "waybar-fuzzel-mako"),
+        ("kwin", "plasma-top-3col"),
+    ]:
+        bp = client.post(
+            "/api/blueprints",
+            json={
+                "name": f"Dracula on {wm}",
+                "spec": {
+                    "platform": "x86_64-systemd-boot",
+                    "profile": "workstation-dev",
+                    "wm": wm,
+                    "shell": shell,
+                    "tier1ThemeId": "dracula-remix",
+                    "diskLayout": "single-disk-btrfs",
+                },
+            },
+        )
+        assert bp.status_code == 201, bp.text
+        body = bp.json()
+        assert body["validation"]["effectiveWm"] == wm
+        assert body["validation"]["effectiveShell"] == shell
+        assert body["validation"]["effectiveTheme"] == "dracula-remix"
+        assert body["tier1Theme"]["id"] == "dracula-remix"
+        assert "tier1-theme.json" in body["flakeNix"]
+
+    # 4. Reject incompatible WM + Shell in blueprint validation
+    bad_bp = client.post(
+        "/api/blueprints",
+        json={
+            "name": "Invalid Niri Plasma",
+            "spec": {
+                "platform": "x86_64-systemd-boot",
+                "profile": "workstation-dev",
+                "wm": "niri",
+                "shell": "plasma-top-3col",
+                "theme": "nord-frost",
+                "diskLayout": "single-disk-btrfs",
+            },
+        },
+    )
+    assert bad_bp.status_code == 422
+    assert any("incompatible with WM" in msg for msg in bad_bp.json()["detail"])
+
+    # 5. Publish a Community Composable Desktop Art showcase referencing WM + Shell + Tier-1 Theme
+    bad_comp = client.post(
+        "/api/art",
+        json={
+            "id": "broken-comp",
+            "name": "Broken",
+            "wm": "niri",
+            "shell": "plasma-minimal",
+            "themeId": "nord-frost",
+        },
+    )
+    assert bad_comp.status_code == 422
+
+    good_comp = client.post(
+        "/api/art",
+        json={
+            "id": "alice-dracula-niri",
+            "name": "Alice Dracula Niri",
+            "description": "Niri + Waybar/Fuzzel/Mako + Dracula Remix theme",
+            "author": "alice",
+            "wm": "niri",
+            "shell": "waybar-fuzzel-mako",
+            "tier1ThemeId": "dracula-remix",
+            "apps": ["firefox", "alacritty"],
+        },
+    )
+    assert good_comp.status_code == 201, good_comp.text
+    assert good_comp.json()["wm"] == "niri"
+    assert good_comp.json()["tier1ThemeId"] == "dracula-remix"
+
+    bp_from_art = client.post(
+        "/api/blueprints",
+        json={
+            "name": "Using Composable Community Art",
+            "spec": {
+                "platform": "x86_64-systemd-boot",
+                "profile": "workstation-dev",
+                "tier1ArtId": "alice-dracula-niri",
+                "diskLayout": "single-disk-btrfs",
+            },
+        },
+    )
+    assert bp_from_art.status_code == 201, bp_from_art.text
+    assert bp_from_art.json()["validation"]["effectiveWm"] == "niri"
+    assert bp_from_art.json()["validation"]["effectiveShell"] == "waybar-fuzzel-mako"
+    assert bp_from_art.json()["validation"]["effectiveTheme"] == "dracula-remix"

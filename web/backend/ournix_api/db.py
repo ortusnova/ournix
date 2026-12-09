@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://ournix@127.0.0.1:5433/ournix"
@@ -29,7 +29,22 @@ def init_db(target_engine=None) -> None:
     # Ensure ORM models are imported before metadata.create_all
     from ournix_api import models  # noqa: F401
 
-    Base.metadata.create_all(bind=target_engine or engine)
+    eng = target_engine or engine
+    Base.metadata.create_all(bind=eng)
+    if eng.dialect.name == "postgresql":
+        with eng.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE art_packs ADD COLUMN IF NOT EXISTS wm VARCHAR(64)")
+            )
+            conn.execute(
+                text("ALTER TABLE art_packs ADD COLUMN IF NOT EXISTS shell VARCHAR(64)")
+            )
+            conn.execute(
+                text("ALTER TABLE art_packs ADD COLUMN IF NOT EXISTS theme_id VARCHAR(64)")
+            )
+            conn.execute(
+                text("ALTER TABLE art_packs ADD COLUMN IF NOT EXISTS tier1_theme_id VARCHAR(64)")
+            )
 
 
 def get_db() -> Generator[Session, None, None]:

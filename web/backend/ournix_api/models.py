@@ -40,6 +40,22 @@ class Blueprint(Base):
     )
 
 
+class ThemePack(Base):
+    __tablename__ = "theme_packs"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    author: Mapped[str] = mapped_column(String(64), default="community", nullable=False)
+    polarity: Mapped[str] = mapped_column(String(16), default="dark", nullable=False)
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    preview_palette: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
+    likes_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+
 class ArtPack(Base):
     __tablename__ = "art_packs"
 
@@ -48,6 +64,10 @@ class ArtPack(Base):
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     author: Mapped[str] = mapped_column(String(64), default="community", nullable=False)
     desktop: Mapped[str] = mapped_column(String(32), nullable=False)
+    wm: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    shell: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    theme_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    tier1_theme_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     spec: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     preview_palette: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
     likes_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
