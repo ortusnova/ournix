@@ -3,7 +3,7 @@
     kind = "art";
     id = "minimal-terminal";
     name = "Minimal Terminal (Bullet-Train Zsh)";
-    description = "Headless-friendly aesthetic: Oh-My-Zsh with Bullet-Train Powerline prompt, Neovim init.lua, Tmux mouse/history, fzf, and eza aliases.";
+    description = "Composed showcase: Headless (no WM) + Bullet-Train Zsh/Tmux/Neovim shell + Gruvbox Warm Dark palette.";
     author = "brian";
     license = "AGPL-3.0-or-later";
     tags = [ "headless" "terminal" "zsh" "neovim" "tmux" ];
@@ -11,30 +11,16 @@
     requires = [ ];
     conflicts = [ ];
     cachePolicy = "nixos-cache";
+    wm = "none";
+    shell = "terminal-tmux-zsh";
+    theme = "gruvbox-dark";
     desktop = "none";
     preview = {
-      summary = "Clean terminal-first environment with Bullet-Train zsh theme, Neovim Lua config, and Tmux.";
-      palette = [ "#18181b" "#27272a" "#22c55e" "#eab308" ];
-      fonts = [ "JetBrainsMono Nerd Font" ];
+      summary = "Clean terminal-first environment with Bullet-Train zsh, Neovim, Tmux, and Gruvbox accents.";
+      palette = [ "#282828" "#3c3836" "#fabd2f" "#83a598" ];
+      fonts = [ "Noto Sans" "Hack" ];
       apps = [ "neovim" "tmux" "zsh" "fzf" "eza" "ripgrep" ];
       screenshots = [ ];
     };
-  };
-
-  nixosModule = { pkgs, ... }: {
-    environment.systemPackages = with pkgs; [
-      neovim
-      tmux
-      fzf
-      eza
-      ripgrep
-      fd
-      btop
-      bat
-    ];
-  };
-
-  homeModule = { ... }: {
-    imports = [ ../../home/shell.nix ];
   };
 }

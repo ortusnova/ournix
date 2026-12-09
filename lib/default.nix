@@ -12,9 +12,11 @@
 let
   lib = nixpkgs.lib;
   tier1 = import ./tier1-art.nix { inherit lib; };
+  tier1ThemeLib = import ./tier1-theme.nix { inherit lib; };
   cat = import ./catalog.nix {
     inherit lib;
     tier1Allowlist = tier1.tier1Allowlist;
+    tier1ThemeAllowlist = tier1ThemeLib.tier1ThemeAllowlist;
   };
   units = cat.units;
 
@@ -51,6 +53,10 @@ let
     , profile ? "headless-server"
     , art ? null
     , tier1Art ? null
+    , wm ? null
+    , shell ? null
+    , theme ? null
+    , tier1Theme ? null
     , modules ? [ ]
     , diskLayout ? null
     , diskDevices ? { }
@@ -68,12 +74,49 @@ let
       machineUnit = if machine != null then lookupUnit "machines" machine else null;
       profileUnit = if profile != null then lookupUnit "profiles" profile else null;
 
+      useLegacyTier1Art = tier1Art != null;
+      legacyTier1ArtUnit = if useLegacyTier1Art then tier1.tier1ArtToModules tier1Art else null;
+
       artUnit =
-        if tier1Art != null then tier1.tier1ArtToModules tier1Art
+        if useLegacyTier1Art then null
         else if art != null then lookupUnit "art" art
-        else if profileUnit != null && (profileUnit.meta.defaultArt or null) != null then
+        else if wm == null && shell == null && profileUnit != null && (profileUnit.meta.defaultArt or null) != null then
           lookupUnit "art" profileUnit.meta.defaultArt
         else null;
+
+      wmId =
+        if useLegacyTier1Art then null
+        else if wm != null then wm
+        else if artUnit != null then (artUnit.meta.wm or "none")
+        else "none";
+
+      shellId =
+        if useLegacyTier1Art then null
+        else if shell != null then shell
+        else if artUnit != null then (artUnit.meta.shell or "terminal-tmux-zsh")
+        else "terminal-tmux-zsh";
+
+      wmUnit = if !useLegacyTier1Art then lookupUnit "wms" wmId else null;
+      shellUnit = if !useLegacyTier1Art then lookupUnit "shells" shellId else null;
+
+      themeUnit =
+        if useLegacyTier1Art then null
+        else if tier1Theme != null then tier1ThemeLib.tier1ThemeToUnit tier1Theme
+        else if theme != null then lookupUnit "themes" theme
+        else if artUnit != null && (artUnit.meta.theme or null) != null then
+          lookupUnit "themes" artUnit.meta.theme
+        else lookupUnit "themes" "midnight-breeze";
+
+      compatibleWms = if shellUnit != null then (shellUnit.meta.compatibleWms or [ ]) else [ ];
+      wmFamily = if wmUnit != null then (wmUnit.meta.family or wmUnit.meta.id) else "none";
+      wmShellCompatible =
+        useLegacyTier1Art
+        || (builtins.elem wmUnit.meta.id compatibleWms)
+        || (builtins.elem wmFamily compatibleWms);
+
+      # Only include showcase artUnit (extra curated apps / platform check) if WM was not overridden
+      includeArtShowcase =
+        artUnit != null && (wm == null || wm == (artUnit.meta.wm or null));
 
       machineQuirkIds = if machineUnit != null then (machineUnit.meta.quirks or [ ]) else [ ];
       allQuirkIds = lib.unique (machineQuirkIds ++ quirks);
@@ -87,19 +130,26 @@ let
 
       diskLayoutUnit = if diskLayout != null then lookupUnit "diskLayouts" diskLayout else null;
 
+      desktopLayerUnits =
+        if useLegacyTier1Art then
+          [ legacyTier1ArtUnit ]
+        else
+          [ wmUnit shellUnit themeUnit ]
+          ++ lib.optional includeArtShowcase artUnit;
+
       selectedUnits =
         [ platformUnit ]
         ++ lib.optional (machineUnit != null) machineUnit
         ++ quirkUnits
         ++ computeUnits
         ++ lib.optional (profileUnit != null) profileUnit
-        ++ lib.optional (artUnit != null) artUnit
+        ++ desktopLayerUnits
         ++ moduleUnits
         ++ lib.optional (diskLayoutUnit != null) diskLayoutUnit;
 
       selectedIds = map (u: u.meta.id) selectedUnits;
 
-      # Validate requires, conflicts & target platform/system compatibility at Nix evaluation time
+      # Validate requires, conflicts, WM/Shell compatibility & target platform/system compatibility at Nix evaluation time
       missingReqs = lib.concatMap (u:
         let reqs = u.meta.requires or [ ];
         in map (r: "${u.meta.id} requires '${r}'") (builtins.filter (r: !(builtins.elem r selectedIds)) reqs)
@@ -118,11 +168,8 @@ let
           let supported = u.meta.platforms or [ ];
           in lib.optional
             (supported != [ ] && !(builtins.elem resolvedSystem supported))
-            "'${u.meta.id}' does not support system '${resolvedSystem}' (supported: ${lib.concatStringsSep ", " supported})"
+            "'${u.meta.id}' does not support platform system '${resolvedSystem}' (supported: ${lib.concatStringsSep ", " supported})"
         ) selectedUnits;
-
-      desktopArts = builtins.filter (u: (u.meta.desktop or "none") != "none")
-        (lib.optional (artUnit != null) artUnit);
 
       manifest = {
         system = resolvedSystem;
@@ -130,6 +177,10 @@ let
         quirks = allQuirkIds;
         compute = lib.unique compute;
         modules = allModuleIds;
+        wm = if useLegacyTier1Art then (tier1Art.desktop or "plasma6") else wmUnit.meta.id;
+        shell = if useLegacyTier1Art then (tier1Art.shell or "custom") else shellUnit.meta.id;
+        theme = if useLegacyTier1Art then (tier1Art.theme or "custom") else themeUnit.meta.id;
+        tier1Theme = if tier1Theme != null then tier1Theme.id or "custom" else null;
         art = if artUnit != null then artUnit.meta.id else null;
         tier1Art = if tier1Art != null then tier1Art.id or "custom" else null;
         diskLayout = diskLayout;
@@ -166,7 +217,10 @@ let
           extraSpecialArgs = { inherit plasma-manager; };
           users = lib.mapAttrs (uname: uspec: { ... }: {
             imports =
-              [ ../home/shell.nix ]
+              [
+                ./theme-module.nix
+                ../home/shell.nix
+              ]
               ++ unitHomeModules
               ++ (uspec.extraHomeModules or [ ])
               ++ extraHomeModules;
@@ -180,10 +234,10 @@ let
       "Ournix dependency error on host '${hostname}': ${lib.concatStringsSep "; " missingReqs}";
     assert lib.assertMsg (conflictMsgs == [ ])
       "Ournix conflict error on host '${hostname}': ${lib.concatStringsSep "; " conflictMsgs}";
+    assert lib.assertMsg wmShellCompatible
+      "Ournix desktop error on host '${hostname}': shell '${shellUnit.meta.id}' is incompatible with WM '${wmUnit.meta.id}' (family '${wmFamily}'; compatibleWms: ${lib.concatStringsSep ", " compatibleWms})";
     assert lib.assertMsg (platformMismatchMsgs == [ ])
       "Ournix platform compatibility error on host '${hostname}': ${lib.concatStringsSep "; " platformMismatchMsgs}";
-    assert lib.assertMsg (builtins.length desktopArts <= 1)
-      "Ournix allows at most one graphical desktop art pack per system";
     lib.nixosSystem {
       system = resolvedSystem;
       inherit specialArgs;
@@ -316,5 +370,9 @@ in
   inherit (tier1)
     tier1Allowlist
     tier1ArtToModules
+    ;
+  inherit (tier1ThemeLib)
+    tier1ThemeAllowlist
+    tier1ThemeToUnit
     ;
 }
