@@ -37,7 +37,7 @@ impl Screen {
         match self {
             Screen::Welcome => "1/7 Source (Blueprint or Local)",
             Screen::Hardware => "2/7 Hardware Scan & Quirks",
-            Screen::ProfileAndArt => "3/7 Profile, Art & Modules",
+            Screen::ProfileAndArt => "3/7 Profile, WM, Shell & Theme",
             Screen::Disks => "4/7 Disk Roles & Layout",
             Screen::Identity => "5/7 Hostname, User & SSH",
             Screen::Review => "6/7 Review Generated Flake",
@@ -247,17 +247,69 @@ impl WizardState {
                 }
                 KeyCode::Up => self.cursor = self.cursor.saturating_sub(1),
                 KeyCode::Down => {
-                    let total = self.catalog.profiles.len() + self.catalog.art.len();
+                    let total = self.catalog.profiles.len()
+                        + self.catalog.art.len()
+                        + self.catalog.wms.len()
+                        + self.catalog.shells.len()
+                        + self.catalog.themes.len();
                     if total > 0 {
                         self.cursor = (self.cursor + 1).min(total - 1);
                     }
                 }
                 KeyCode::Char(' ') => {
                     let plen = self.catalog.profiles.len();
-                    if self.cursor < plen {
-                        self.blueprint.profile = self.catalog.profiles[self.cursor].id.clone();
-                    } else if let Some(a) = self.catalog.art.get(self.cursor - plen) {
-                        self.blueprint.art = Some(a.id.clone());
+                    let alen = self.catalog.art.len();
+                    let wlen = self.catalog.wms.len();
+                    let slen = self.catalog.shells.len();
+                    let idx = self.cursor;
+                    if idx < plen {
+                        let prof = &self.catalog.profiles[idx];
+                        self.blueprint.profile = prof.id.clone();
+                        if let Some(def_art) = &prof.default_art {
+                            if let Some(a) = self.catalog.art.iter().find(|a| &a.id == def_art) {
+                                self.blueprint.art = Some(a.id.clone());
+                                self.blueprint.wm = a.wm.clone();
+                                self.blueprint.shell = a.shell.clone();
+                                self.blueprint.theme = a.theme.clone();
+                            }
+                        }
+                    } else if idx < plen + alen {
+                        if let Some(a) = self.catalog.art.get(idx - plen) {
+                            self.blueprint.art = Some(a.id.clone());
+                            self.blueprint.wm = a.wm.clone();
+                            self.blueprint.shell = a.shell.clone();
+                            self.blueprint.theme = a.theme.clone();
+                        }
+                    } else if idx < plen + alen + wlen {
+                        if let Some(w) = self.catalog.wms.get(idx - plen - alen) {
+                            self.blueprint.art = None;
+                            self.blueprint.wm = Some(w.id.clone());
+                            let cur_shell = self.blueprint.shell.as_deref().unwrap_or("terminal-tmux-zsh");
+                            let compat = self
+                                .catalog
+                                .shells
+                                .iter()
+                                .find(|s| s.id == cur_shell)
+                                .map(|s| self.catalog.is_shell_compatible(s, &w.id))
+                                .unwrap_or(false);
+                            if !compat {
+                                if let Some(first) = self
+                                    .catalog
+                                    .shells
+                                    .iter()
+                                    .find(|s| self.catalog.is_shell_compatible(s, &w.id))
+                                {
+                                    self.blueprint.shell = Some(first.id.clone());
+                                }
+                            }
+                        }
+                    } else if idx < plen + alen + wlen + slen {
+                        if let Some(sh) = self.catalog.shells.get(idx - plen - alen - wlen) {
+                            self.blueprint.shell = Some(sh.id.clone());
+                        }
+                    } else if let Some(th) = self.catalog.themes.get(idx - plen - alen - wlen - slen) {
+                        self.blueprint.tier1_theme = None;
+                        self.blueprint.theme = Some(th.id.clone());
                     }
                 }
                 _ => {}
@@ -407,30 +459,85 @@ pub fn draw_ui(f: &mut Frame, state: &WizardState) {
         }
         Screen::ProfileAndArt => {
             let mut items = Vec::new();
-            for (idx, p) in state.catalog.profiles.iter().enumerate() {
+            let validation = state.catalog.validate_blueprint(&state.blueprint);
+            let active_wm = validation.effective_wm.as_deref().unwrap_or("none");
+            let active_shell = validation.effective_shell.as_deref().unwrap_or("terminal-tmux-zsh");
+            let active_theme = validation.effective_theme.as_deref().unwrap_or("midnight-breeze");
+
+            let mut offset = 0;
+            for p in &state.catalog.profiles {
                 let sel = if state.blueprint.profile == p.id { "(*)" } else { "( )" };
-                let style = if idx == state.cursor {
+                let style = if offset == state.cursor {
                     Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
                 } else {
                     Style::default()
                 };
                 items.push(ListItem::new(format!("{} Profile: {} — {}", sel, p.id, p.name)).style(style));
+                offset += 1;
             }
-            let plen = state.catalog.profiles.len();
-            for (i, a) in state.catalog.art.iter().enumerate() {
+            for a in &state.catalog.art {
                 let sel = if state.blueprint.art.as_deref() == Some(&a.id) { "(*)" } else { "( )" };
-                let style = if plen + i == state.cursor {
+                let style = if offset == state.cursor {
                     Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
                 } else {
                     Style::default()
                 };
                 items.push(
-                    ListItem::new(format!("{} Art [{}]: {} ({})", sel, a.desktop, a.id, a.cache_policy.as_str()))
+                    ListItem::new(format!(
+                        "{} Art Showcase: {} [{} + {} + {}]",
+                        sel,
+                        a.id,
+                        a.wm.as_deref().unwrap_or(&a.desktop),
+                        a.shell.as_deref().unwrap_or("-"),
+                        a.theme.as_deref().unwrap_or("-")
+                    ))
+                    .style(style),
+                );
+                offset += 1;
+            }
+            for w in &state.catalog.wms {
+                let sel = if active_wm == w.id { "(*)" } else { "( )" };
+                let style = if offset == state.cursor {
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default()
+                };
+                items.push(ListItem::new(format!("{} WM: {} — {}", sel, w.id, w.name)).style(style));
+                offset += 1;
+            }
+            for sh in &state.catalog.shells {
+                let sel = if active_shell == sh.id { "(*)" } else { "( )" };
+                let compat = if state.catalog.is_shell_compatible(sh, active_wm) {
+                    "ok"
+                } else {
+                    "incompatible"
+                };
+                let style = if offset == state.cursor {
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default()
+                };
+                items.push(
+                    ListItem::new(format!("{} Shell: {} [{}] — {}", sel, sh.id, compat, sh.name))
                         .style(style),
                 );
+                offset += 1;
+            }
+            for th in &state.catalog.themes {
+                let sel = if active_theme == th.id { "(*)" } else { "( )" };
+                let style = if offset == state.cursor {
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default()
+                };
+                items.push(
+                    ListItem::new(format!("{} Theme: {} ({}) — {}", sel, th.id, th.polarity, th.name))
+                        .style(style),
+                );
+                offset += 1;
             }
             let list = List::new(items)
-                .block(Block::default().title("Profile & Desktop Art Pack (Space to select)").borders(Borders::ALL));
+                .block(Block::default().title("Profile, Art Showcases & Composable WM/Shell/Theme (Space to select)").borders(Borders::ALL));
             f.render_widget(list, chunks[1]);
         }
         Screen::Disks => {

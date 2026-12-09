@@ -252,6 +252,59 @@ pub struct ArtPreview {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct WmUnit {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub family: String,
+    #[serde(default)]
+    pub graphical: bool,
+    #[serde(default)]
+    pub platforms: Vec<String>,
+    pub cache_policy: CachePolicy,
+    #[serde(default)]
+    pub requires: Vec<String>,
+    #[serde(default)]
+    pub conflicts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShellUnit {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub compatible_wms: Vec<String>,
+    #[serde(default)]
+    pub platforms: Vec<String>,
+    pub cache_policy: CachePolicy,
+    #[serde(default)]
+    pub requires: Vec<String>,
+    #[serde(default)]
+    pub conflicts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeUnit {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub polarity: String,
+    #[serde(default)]
+    pub swatches: Vec<String>,
+    #[serde(default)]
+    pub platforms: Vec<String>,
+    pub cache_policy: CachePolicy,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ArtUnit {
     pub id: String,
     pub name: String,
@@ -260,6 +313,13 @@ pub struct ArtUnit {
     #[serde(default)]
     pub platforms: Vec<String>,
     pub cache_policy: CachePolicy,
+    #[serde(default)]
+    pub wm: Option<String>,
+    #[serde(default)]
+    pub shell: Option<String>,
+    #[serde(default)]
+    pub theme: Option<String>,
+    #[serde(default)]
     pub desktop: String,
     pub preview: ArtPreview,
     #[serde(default)]
@@ -299,8 +359,45 @@ pub struct Catalog {
     pub compute: Vec<ComputeUnit>,
     pub modules: Vec<ModuleUnit>,
     pub profiles: Vec<ProfileUnit>,
+    #[serde(default)]
+    pub wms: Vec<WmUnit>,
+    #[serde(default)]
+    pub shells: Vec<ShellUnit>,
+    #[serde(default)]
+    pub themes: Vec<ThemeUnit>,
     pub art: Vec<ArtUnit>,
     pub disk_layouts: Vec<DiskLayoutUnit>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Tier1ThemeSpec {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub polarity: String,
+    #[serde(default)]
+    pub palette: HashMap<String, String>,
+    #[serde(default)]
+    pub font_ui: Option<String>,
+    #[serde(default)]
+    pub font_mono: Option<String>,
+    #[serde(default)]
+    pub icon_theme: Option<String>,
+    #[serde(default)]
+    pub cursor_theme: Option<String>,
+    #[serde(default)]
+    pub rounding: Option<i32>,
+    #[serde(default)]
+    pub kde_color_scheme: Option<String>,
+    #[serde(default)]
+    pub kde_theme: Option<String>,
+    #[serde(default)]
+    pub konsole_color_scheme: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -357,6 +454,14 @@ pub struct Blueprint {
     #[serde(default)]
     pub tier1_art: Option<Tier1ArtSpec>,
     #[serde(default)]
+    pub wm: Option<String>,
+    #[serde(default)]
+    pub shell: Option<String>,
+    #[serde(default)]
+    pub theme: Option<String>,
+    #[serde(default)]
+    pub tier1_theme: Option<Tier1ThemeSpec>,
+    #[serde(default)]
     pub modules: Vec<String>,
     #[serde(default = "default_disk_layout")]
     pub disk_layout: String,
@@ -387,6 +492,10 @@ impl Default for Blueprint {
             profile: default_profile(),
             art: None,
             tier1_art: None,
+            wm: None,
+            shell: None,
+            theme: None,
+            tier1_theme: None,
             modules: Vec::new(),
             disk_layout: default_disk_layout(),
         }
@@ -398,6 +507,9 @@ pub struct ValidationSummary {
     pub errors: Vec<String>,
     pub effective_modules: Vec<String>,
     pub effective_quirks: Vec<String>,
+    pub effective_wm: Option<String>,
+    pub effective_shell: Option<String>,
+    pub effective_theme: Option<String>,
     pub cache_policy: CachePolicy,
     pub system: String,
     pub platform_family: String,
@@ -456,6 +568,16 @@ impl Catalog {
 
     pub fn find_profile(&self, id: &str) -> Option<&ProfileUnit> {
         self.profiles.iter().find(|p| p.id == id)
+    }
+
+    pub fn is_shell_compatible(&self, shell: &ShellUnit, wm_id: &str) -> bool {
+        let wm_family = self
+            .wms
+            .iter()
+            .find(|w| w.id == wm_id)
+            .map(|w| if w.family.is_empty() { w.id.as_str() } else { w.family.as_str() })
+            .unwrap_or(wm_id);
+        shell.compatible_wms.iter().any(|c| c == wm_id || c == wm_family)
     }
 
     pub fn validate_blueprint(&self, bp: &Blueprint) -> ValidationSummary {
@@ -571,17 +693,113 @@ impl Catalog {
             }
         }
 
+        let mut effective_wm = None;
+        let mut effective_shell = None;
+        let mut effective_theme = None;
+
         if bp.tier1_art.is_none() {
-            let art_id = bp.art.clone().or(default_art);
-            if let Some(aid) = art_id {
-                if let Some(a) = self.art.iter().find(|a| a.id == aid) {
+            let art_id = if bp.art.is_some() {
+                bp.art.clone()
+            } else if bp.wm.is_none() && bp.shell.is_none() {
+                default_art
+            } else {
+                None
+            };
+
+            let resolved_art = if let Some(aid) = &art_id {
+                if let Some(a) = self.art.iter().find(|a| a.id == *aid) {
+                    Some(a)
+                } else {
+                    errors.push(format!("Unknown art pack '{}'", aid));
+                    None
+                }
+            } else {
+                None
+            };
+
+            let wm_id = bp
+                .wm
+                .clone()
+                .or_else(|| resolved_art.and_then(|a| a.wm.clone()))
+                .unwrap_or_else(|| "none".to_string());
+            let shell_id = bp
+                .shell
+                .clone()
+                .or_else(|| resolved_art.and_then(|a| a.shell.clone()))
+                .unwrap_or_else(|| "terminal-tmux-zsh".to_string());
+            let theme_id = if let Some(t1) = &bp.tier1_theme {
+                Some(t1.id.clone())
+            } else {
+                Some(
+                    bp.theme
+                        .clone()
+                        .or_else(|| resolved_art.and_then(|a| a.theme.clone()))
+                        .unwrap_or_else(|| "midnight-breeze".to_string()),
+                )
+            };
+
+            effective_wm = Some(wm_id.clone());
+            effective_shell = Some(shell_id.clone());
+            effective_theme = theme_id.clone();
+
+            let mut wm_family = wm_id.clone();
+            if !self.wms.is_empty() {
+                if let Some(w) = self.wms.iter().find(|w| w.id == wm_id) {
+                    selected_ids.insert(w.id.clone());
+                    reqs_by_id.insert(w.id.clone(), w.requires.clone());
+                    confs_by_id.insert(w.id.clone(), w.conflicts.clone());
+                    unit_platforms.push((w.id.clone(), w.platforms.clone()));
+                    bump_cache(&w.cache_policy);
+                    if !w.family.is_empty() {
+                        wm_family = w.family.clone();
+                    }
+                } else {
+                    errors.push(format!("Unknown window manager '{}'", wm_id));
+                }
+            }
+
+            if !self.shells.is_empty() {
+                if let Some(sh) = self.shells.iter().find(|s| s.id == shell_id) {
+                    selected_ids.insert(sh.id.clone());
+                    reqs_by_id.insert(sh.id.clone(), sh.requires.clone());
+                    confs_by_id.insert(sh.id.clone(), sh.conflicts.clone());
+                    unit_platforms.push((sh.id.clone(), sh.platforms.clone()));
+                    bump_cache(&sh.cache_policy);
+                    if !sh.compatible_wms.is_empty()
+                        && !sh.compatible_wms.iter().any(|c| c == &wm_id || c == &wm_family)
+                    {
+                        errors.push(format!(
+                            "Shell '{}' is incompatible with WM '{}' (compatible WMs: {})",
+                            sh.id,
+                            wm_id,
+                            sh.compatible_wms.join(", ")
+                        ));
+                    }
+                } else {
+                    errors.push(format!("Unknown shell '{}'", shell_id));
+                }
+            }
+
+            if bp.tier1_theme.is_none() && !self.themes.is_empty() {
+                if let Some(tid) = &theme_id {
+                    if let Some(th) = self.themes.iter().find(|t| t.id == *tid) {
+                        selected_ids.insert(th.id.clone());
+                        unit_platforms.push((th.id.clone(), th.platforms.clone()));
+                        bump_cache(&th.cache_policy);
+                    } else {
+                        errors.push(format!("Unknown visual theme '{}'", tid));
+                    }
+                }
+            }
+
+            if let Some(a) = resolved_art {
+                let include_art = bp.wm.is_none() || bp.wm.as_deref() == a.wm.as_deref();
+                if include_art {
                     selected_ids.insert(a.id.clone());
                     reqs_by_id.insert(a.id.clone(), a.requires.clone());
                     confs_by_id.insert(a.id.clone(), a.conflicts.clone());
                     unit_platforms.push((a.id.clone(), a.platforms.clone()));
                     bump_cache(&a.cache_policy);
-                } else {
-                    errors.push(format!("Unknown art pack '{}'", aid));
                 }
             }
         }
@@ -625,6 +843,9 @@ impl Catalog {
             errors,
             effective_modules,
             effective_quirks,
+            effective_wm,
+            effective_shell,
+            effective_theme,
             cache_policy: max_cache,
             system: resolved_system,
             platform_family,

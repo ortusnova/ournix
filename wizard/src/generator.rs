@@ -42,8 +42,29 @@ pub fn render_flake_nix(cfg: &GenerateConfig) -> String {
         None => "null".to_string(),
     };
 
+    let wm_expr = match &bp.wm {
+        Some(w) => nix_str(w),
+        None => "null".to_string(),
+    };
+
+    let shell_expr = match &bp.shell {
+        Some(s) => nix_str(s),
+        None => "null".to_string(),
+    };
+
+    let theme_expr = match &bp.theme {
+        Some(t) if bp.tier1_theme.is_none() => nix_str(t),
+        _ => "null".to_string(),
+    };
+
     let tier1_expr = if bp.tier1_art.is_some() {
         "builtins.fromJSON (builtins.readFile ./tier1-art.json)".to_string()
+    } else {
+        "null".to_string()
+    };
+
+    let tier1_theme_expr = if bp.tier1_theme.is_some() {
+        "builtins.fromJSON (builtins.readFile ./tier1-theme.json)".to_string()
     } else {
         "null".to_string()
     };
@@ -79,6 +100,10 @@ pub fn render_flake_nix(cfg: &GenerateConfig) -> String {
       profile = {profile};
       art = {art};
       tier1Art = {tier1};
+      wm = {wm};
+      shell = {shell};
+      theme = {theme};
+      tier1Theme = {tier1_theme};
       modules = {modules};
       diskLayout = {disk_layout};
       diskDevices = {disk_devices};
@@ -101,6 +126,10 @@ pub fn render_flake_nix(cfg: &GenerateConfig) -> String {
         profile = nix_str(&bp.profile),
         art = art_expr,
         tier1 = tier1_expr,
+        wm = wm_expr,
+        shell = shell_expr,
+        theme = theme_expr,
+        tier1_theme = tier1_theme_expr,
         modules = nix_str_list(&bp.modules),
         disk_layout = nix_str(&bp.disk_layout),
         disk_devices = disk_attr,
@@ -122,6 +151,11 @@ pub fn write_generated_config(output_dir: &Path, cfg: &GenerateConfig) -> Result
     if let Some(tier1) = &cfg.blueprint.tier1_art {
         let t1_json = serde_json::to_string_pretty(tier1)?;
         fs::write(output_dir.join("tier1-art.json"), format!("{}\n", t1_json))?;
+    }
+
+    if let Some(tier1_theme) = &cfg.blueprint.tier1_theme {
+        let t1_json = serde_json::to_string_pretty(tier1_theme)?;
+        fs::write(output_dir.join("tier1-theme.json"), format!("{}\n", t1_json))?;
     }
 
     if let Some(hw) = &cfg.hardware {
