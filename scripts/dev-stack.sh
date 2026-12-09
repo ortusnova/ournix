@@ -192,6 +192,74 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
 PYEOF
 }
 
+port_listener_pids() {
+  local port="$1"
+  ss -ltnp "sport = :${port}" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u || true
+}
+
+find_repo_listener_pids() {
+  local port="$1"
+  local raw_pids
+  raw_pids="$(port_listener_pids "${port}")"
+  [[ -z "${raw_pids}" ]] && return 0
+
+  python3 - "${REPO_ROOT}" ${raw_pids} <<'PYEOF'
+import os, sys
+
+repo = os.path.realpath(sys.argv[1])
+pids = sys.argv[2:]
+WRAPPER_COMMS = {"uv", "npm", "uvicorn", "node", "python", "python3"}
+
+def read_proc(pid):
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            cmd = f.read().replace(b"\x00", b" ").decode("utf-8", "replace").strip()
+        with open(f"/proc/{pid}/stat", "r", encoding="utf-8", errors="replace") as f:
+            stat = f.read()
+        rp = stat.rfind(")")
+        comm = stat[stat.find("(") + 1:rp] if "(" in stat and rp > 0 else ""
+        ppid = stat[rp + 2:].split()[1] if rp > 0 else ""
+        cwd = os.path.realpath(f"/proc/{pid}/cwd")
+        return cmd, comm, ppid, cwd
+    except OSError:
+        return "", "", "", ""
+
+def is_repo_proc(cmd, cwd):
+    return (
+        repo in cmd
+        or "ournix_api.main:app" in cmd
+        or cwd == repo
+        or cwd.startswith(repo + "/")
+    )
+
+found = []
+for pid in pids:
+    cmd, comm, ppid, cwd = read_proc(pid)
+    if not cmd:
+        continue
+    if is_repo_proc(cmd, cwd):
+        found.append(pid)
+        if ppid and ppid != "1":
+            pcmd, pcomm, _, pcwd = read_proc(ppid)
+            if pcomm in WRAPPER_COMMS and is_repo_proc(pcmd, pcwd) and ppid not in found:
+                found.append(ppid)
+
+for p in found:
+    print(p)
+PYEOF
+}
+
+describe_port_owner() {
+  local port="$1"
+  local pid
+  pid="$(port_listener_pids "${port}" | head -n 1)"
+  if [[ -n "${pid}" && -r "/proc/${pid}/cmdline" ]]; then
+    local cmd
+    cmd="$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null | cut -c1-120)"
+    echo "pid ${pid} (${cmd})"
+  fi
+}
+
 check_port_available() {
   local svc="$1"
   local port="$2"
@@ -200,8 +268,15 @@ check_port_available() {
     return 0
   fi
   if port_in_use "${port}"; then
-    echo "Error: 127.0.0.1:${port} (${svc}) is already in use by another process." >&2
-    echo "Stop the existing process or override the port via OURNIX_WEB_PORT / OURNIX_API_PORT / OURNIX_CACHE_PORT." >&2
+    local owner repo_orphans
+    owner="$(describe_port_owner "${port}")"
+    repo_orphans="$(find_repo_listener_pids "${port}")"
+    echo "Error: 127.0.0.1:${port} (${svc}) is already in use${owner:+ by ${owner}}." >&2
+    if [[ -n "${repo_orphans}" ]]; then
+      echo "Found an untracked Ournix stack process; run '$0 stop' first or override OURNIX_WEB_PORT / OURNIX_API_PORT / OURNIX_CACHE_PORT." >&2
+    else
+      echo "Stop the existing process or override the port via OURNIX_WEB_PORT / OURNIX_API_PORT / OURNIX_CACHE_PORT." >&2
+    fi
     return 1
   fi
 }
@@ -307,13 +382,13 @@ start_stack() {
     echo "Started SvelteKit [${mode_label}] on http://127.0.0.1:${WEB_PORT}"
   fi
 
-  for _ in $(seq 30); do
+  for _ in $(seq 60); do
     if ! kill -0 "$(cat "${PID_DIR}/api.pid")" 2>/dev/null || ! kill -0 "$(cat "${PID_DIR}/web.pid")" 2>/dev/null; then
       echo "Error: a stack service exited unexpectedly during startup; inspect ${CACHE_DIR}/*.log" >&2
       return 1
     fi
-    if curl -sf "http://127.0.0.1:${API_PORT}/api/health" >/dev/null \
-       && curl -sf "http://127.0.0.1:${WEB_PORT}/" >/dev/null; then
+    if curl -sf --max-time 2 "http://127.0.0.1:${API_PORT}/api/health" >/dev/null \
+       && curl -sf --max-time 5 "http://127.0.0.1:${WEB_PORT}/" >/dev/null; then
       echo "Ournix prototype stack is UP (${mode_label})!"
       echo "  Web UI:       http://127.0.0.1:${WEB_PORT}"
       echo "  API:          http://127.0.0.1:${API_PORT}/api/health"
@@ -326,32 +401,65 @@ start_stack() {
   return 1
 }
 
+terminate_pid() {
+  local pid="$1"
+  local use_group="${2:-false}"
+  if kill -0 "${pid}" 2>/dev/null; then
+    if [[ "${use_group}" == "true" ]]; then
+      kill -- -"${pid}" 2>/dev/null || kill "${pid}" 2>/dev/null || true
+    else
+      kill "${pid}" 2>/dev/null || true
+    fi
+    for _ in $(seq 10); do
+      kill -0 "${pid}" 2>/dev/null || break
+      sleep 0.2
+    done
+    if [[ "${use_group}" == "true" ]]; then
+      kill -9 -- -"${pid}" 2>/dev/null || kill -9 "${pid}" 2>/dev/null || true
+    else
+      kill -9 "${pid}" 2>/dev/null || true
+    fi
+  fi
+}
+
 stop_pid() {
   local name="$1"
+  local port="${2:-}"
   local pf="${PID_DIR}/${name}.pid"
   if [[ -f "${pf}" ]]; then
     local pid
     pid="$(cat "${pf}")"
-    if kill -0 "${pid}" 2>/dev/null; then
-      kill -- -"${pid}" 2>/dev/null || kill "${pid}" 2>/dev/null || true
-      for _ in $(seq 10); do
-        kill -0 "${pid}" 2>/dev/null || break
-        sleep 0.2
-      done
-      kill -9 -- -"${pid}" 2>/dev/null || kill -9 "${pid}" 2>/dev/null || true
-    fi
+    terminate_pid "${pid}" true
     rm -f "${pf}"
     echo "Stopped ${name}"
+  fi
+  if [[ -n "${port}" ]]; then
+    local orphans
+    orphans="$(find_repo_listener_pids "${port}")"
+    for opid in ${orphans}; do
+      if kill -0 "${opid}" 2>/dev/null; then
+        terminate_pid "${opid}" false
+        echo "Stopped ${name} (orphaned pid ${opid})"
+      fi
+    done
   fi
 }
 
 stop_stack() {
-  stop_pid web
-  stop_pid api
-  stop_pid cache
+  stop_pid web "${WEB_PORT}"
+  stop_pid api "${API_PORT}"
+  stop_pid cache "${CACHE_PORT}"
   rm -f "${PID_DIR}/mode"
   "${REPO_ROOT}/scripts/pg-local.sh" stop >/dev/null 2>&1 || true
   echo "Ournix prototype stack stopped."
+}
+
+svc_port() {
+  case "$1" in
+    cache) echo "${CACHE_PORT}" ;;
+    api) echo "${API_PORT}" ;;
+    web) echo "${WEB_PORT}" ;;
+  esac
 }
 
 status_stack() {
@@ -366,10 +474,18 @@ status_stack() {
   fi
   for svc in cache api web; do
     local pf="${PID_DIR}/${svc}.pid"
+    local port
+    port="$(svc_port "${svc}")"
     if [[ -f "${pf}" ]] && kill -0 "$(cat "${pf}")" 2>/dev/null; then
-      echo "${svc}: running (pid $(cat "${pf}"))"
+      echo "${svc}: running (pid $(cat "${pf}"), port ${port})"
     else
-      echo "${svc}: stopped"
+      local orphan
+      orphan="$(find_repo_listener_pids "${port}" | head -n 1)"
+      if [[ -n "${orphan}" ]]; then
+        echo "${svc}: running (untracked pid ${orphan}, port ${port})"
+      else
+        echo "${svc}: stopped"
+      fi
     fi
   done
   "${REPO_ROOT}/scripts/pg-local.sh" status || true
