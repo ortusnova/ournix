@@ -90,6 +90,66 @@ export interface ProfileUnit {
   ssh: { enable: boolean; openFirewall: boolean };
 }
 
+export interface WmUnit {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  tags?: string[];
+  platforms?: string[];
+  cachePolicy: CachePolicy;
+  family: string;
+  graphical: boolean;
+}
+
+export interface ShellUnit {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  tags?: string[];
+  platforms?: string[];
+  cachePolicy: CachePolicy;
+  compatibleWms: string[];
+  layout?: {
+    panelPosition: string;
+    tiling: string;
+    launcher: string;
+    terminal: string;
+  };
+}
+
+export interface ThemePalette {
+  bg: string;
+  surface: string;
+  fg: string;
+  muted: string;
+  accent: string;
+  accent2: string;
+  success: string;
+  warning: string;
+  urgent: string;
+}
+
+export interface ThemeUnit {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  tags?: string[];
+  platforms?: string[];
+  cachePolicy: CachePolicy;
+  polarity: 'dark' | 'light' | string;
+  palette: ThemePalette;
+  swatches: string[];
+  fonts: { ui: string; mono: string };
+  icons: string;
+  cursor: string;
+  rounding: number;
+  tier?: number;
+  likesCount?: number;
+}
+
 export interface ArtUnit {
   id: string;
   name: string;
@@ -97,6 +157,10 @@ export interface ArtUnit {
   author: string;
   platforms?: string[];
   desktop: string;
+  wm?: string | null;
+  shell?: string | null;
+  theme?: string | null;
+  tier1ThemeId?: string | null;
   cachePolicy: CachePolicy;
   tier?: number;
   likesCount?: number;
@@ -120,14 +184,28 @@ export interface DiskLayoutUnit {
 }
 
 export interface Tier1Allowlist {
+  wms?: string[];
+  shells?: string[];
   desktops: string[];
+  polarities?: string[];
   colorSchemes: string[];
   themes: string[];
   iconThemes: string[];
+  cursorThemes?: string[];
   fonts: string[];
   apps: string[];
   konsoleColorSchemes: string[];
-  shells: string[];
+  shellsPreset?: string[];
+}
+
+export interface Tier1ThemeAllowlist {
+  polarities: string[];
+  fonts: string[];
+  iconThemes: string[];
+  cursorThemes: string[];
+  kdeColorSchemes: string[];
+  kdeThemes: string[];
+  konsoleColorSchemes: string[];
 }
 
 export interface Catalog {
@@ -139,10 +217,15 @@ export interface Catalog {
   compute: ComputeUnit[];
   modules: ModuleUnit[];
   profiles: ProfileUnit[];
+  wms: WmUnit[];
+  shells: ShellUnit[];
+  themes: ThemeUnit[];
+  communityThemes?: ThemeUnit[];
   art: ArtUnit[];
   communityArt?: ArtUnit[];
   diskLayouts: DiskLayoutUnit[];
   tier1Allowlist: Tier1Allowlist;
+  tier1ThemeAllowlist?: Tier1ThemeAllowlist;
 }
 
 export interface BlueprintSpec {
@@ -153,6 +236,10 @@ export interface BlueprintSpec {
   profile: string;
   art: string | null;
   tier1ArtId: string | null;
+  wm: string | null;
+  shell: string | null;
+  theme: string | null;
+  tier1ThemeId: string | null;
   modules: string[];
   diskLayout: string;
 }
@@ -162,6 +249,9 @@ export interface ValidationResponse {
   errors: string[];
   effectiveModules: string[];
   effectiveQuirks: string[];
+  effectiveWm?: string | null;
+  effectiveShell?: string | null;
+  effectiveTheme?: string | null;
   cachePolicy: CachePolicy;
   system: string;
   platformFamily: PlatformFamily;
@@ -179,6 +269,7 @@ export interface BlueprintResponse {
   downloadsCount: number;
   spec: BlueprintSpec;
   tier1Art: Record<string, unknown> | null;
+  tier1Theme: Record<string, unknown> | null;
   validation: ValidationResponse;
   flakeNix: string;
   createdAt: string;

@@ -54,8 +54,11 @@
         <p class="muted">PCI/USB/DMI-matched fixes exportable to any NixOS flake.</p>
       </div>
       <div class="card">
-        <h3>{catalog.art.length + (catalog.communityArt?.length ?? 0)} Desktop Art Packs</h3>
-        <p class="muted">Shareable themes, apps, and tiling layouts decoupled from hardware.</p>
+        <h3>{catalog.art.length + (catalog.communityArt?.length ?? 0)} Composable Art Looks</h3>
+        <p class="muted">
+          {catalog.wms.length} WMs &times; {catalog.shells.length} Shells &times;
+          {catalog.themes.length + (catalog.communityThemes?.length ?? 0)} Visual Themes, decoupled from hardware.
+        </p>
       </div>
     </div>
   </section>
@@ -71,6 +74,9 @@
           <div class="row-between">
             <strong>{art.name}</strong>
             <span class="badge badge-{art.cachePolicy}">{art.cachePolicy}</span>
+          </div>
+          <div class="muted small" style="margin-top: 0.25rem;">
+            {art.wm ?? art.desktop}{art.shell ? ` + ${art.shell}` : ''}{art.theme ? ` + ${art.theme}` : ''}
           </div>
           <p class="muted small">{art.description}</p>
           <div class="swatches" style="margin: 0.65rem 0;">

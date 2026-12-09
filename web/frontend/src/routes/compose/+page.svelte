@@ -3,11 +3,14 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
   import type {
+    ArtUnit,
     BlueprintResponse,
     BlueprintSpec,
     Catalog,
     PlatformFamily,
     PlatformUnit,
+    ShellUnit,
+    ThemeUnit,
     ValidationResponse
   } from '$lib/types';
 
@@ -45,6 +48,10 @@
     profile: 'workstation-dev',
     art: 'midnight-plasma',
     tier1ArtId: null,
+    wm: 'kwin',
+    shell: 'plasma-minimal',
+    theme: 'midnight-breeze',
+    tier1ThemeId: null,
     modules: [],
     diskLayout: 'single-disk-btrfs'
   });
@@ -65,15 +72,68 @@
     return unit.platforms.includes(targetSystem);
   }
 
+  function wmFamilyOf(wmId: string): string {
+    const unit = catalog?.wms.find((w) => w.id === wmId);
+    return unit?.family || wmId;
+  }
+
+  function isShellCompatible(shellUnit: ShellUnit, wmId: string): boolean {
+    const fam = wmFamilyOf(wmId);
+    return shellUnit.compatibleWms.includes(wmId) || shellUnit.compatibleWms.includes(fam);
+  }
+
+  const activeWmId = $derived<string>(spec.wm ?? validation?.effectiveWm ?? 'kwin');
+
   const familyPlatforms = $derived(
     (catalog?.platforms ?? []).filter((p) => p.family === selectedFamily)
   );
   const compatibleProfiles = $derived((catalog?.profiles ?? []).filter(supportsCurrentSystem));
-  const compatibleArt = $derived((catalog?.art ?? []).filter(supportsCurrentSystem));
+  const compatibleWms = $derived((catalog?.wms ?? []).filter(supportsCurrentSystem));
+  const compatibleShells = $derived(
+    (catalog?.shells ?? []).filter(
+      (s) => supportsCurrentSystem(s) && isShellCompatible(s, activeWmId)
+    )
+  );
+  const allThemes = $derived<ThemeUnit[]>([
+    ...((catalog?.themes ?? []).filter(supportsCurrentSystem)),
+    ...((catalog?.communityThemes ?? []).filter(supportsCurrentSystem))
+  ]);
+  const compatibleShowcases = $derived<ArtUnit[]>([
+    ...((catalog?.art ?? []).filter(supportsCurrentSystem)),
+    ...((catalog?.communityArt ?? []).filter(supportsCurrentSystem))
+  ]);
   const compatibleCompute = $derived((catalog?.compute ?? []).filter(supportsCurrentSystem));
   const compatibleModules = $derived((catalog?.modules ?? []).filter(supportsCurrentSystem));
   const compatibleMachines = $derived((catalog?.machines ?? []).filter(supportsCurrentSystem));
   const compatibleDiskLayouts = $derived((catalog?.diskLayouts ?? []).filter(supportsCurrentSystem));
+
+  function ensureShellCompatibleWithWm(wmId: string) {
+    if (!catalog) return;
+    const okShells = catalog.shells.filter(
+      (s) => supportsCurrentSystem(s) && isShellCompatible(s, wmId)
+    );
+    if (okShells.length > 0 && !okShells.some((s) => s.id === spec.shell)) {
+      spec.shell = okShells[0].id;
+    }
+  }
+
+  function applyArtPreset(artUnit: ArtUnit) {
+    if (artUnit.tier === 1) {
+      spec.art = null;
+      spec.tier1ArtId = artUnit.id;
+      spec.wm = artUnit.wm ?? null;
+      spec.shell = artUnit.shell ?? null;
+      spec.theme = artUnit.tier1ThemeId ? null : (artUnit.theme ?? null);
+      spec.tier1ThemeId = artUnit.tier1ThemeId ?? null;
+    } else {
+      spec.tier1ArtId = null;
+      spec.art = artUnit.id;
+      spec.wm = artUnit.wm ?? 'none';
+      spec.shell = artUnit.shell ?? 'terminal-tmux-zsh';
+      spec.theme = artUnit.theme ?? 'midnight-breeze';
+      spec.tier1ThemeId = null;
+    }
+  }
 
   function pruneIncompatibleForSystem(nextSystem: string) {
     if (!catalog) return;
@@ -101,11 +161,18 @@
       const fallback = catalog.profiles.find(ok);
       if (fallback) spec.profile = fallback.id;
     }
+    if (spec.wm) {
+      const curWm = catalog.wms.find((w) => w.id === spec.wm);
+      if (!curWm || !ok(curWm)) {
+        spec.wm = 'kwin';
+        spec.art = null;
+        ensureShellCompatibleWithWm('kwin');
+      }
+    }
     if (spec.art && !spec.tier1ArtId) {
       const curArt = catalog.art.find((a) => a.id === spec.art);
       if (!curArt || !ok(curArt)) {
-        const fallback = catalog.art.find(ok);
-        spec.art = fallback ? fallback.id : null;
+        spec.art = null;
       }
     }
     const curDl = catalog.diskLayouts.find((d) => d.id === spec.diskLayout);
@@ -149,6 +216,10 @@
 
     const artParam = $page.url.searchParams.get('art');
     const tier1Param = $page.url.searchParams.get('tier1Art');
+    const wmParam = $page.url.searchParams.get('wm');
+    const shellParam = $page.url.searchParams.get('shell');
+    const themeParam = $page.url.searchParams.get('theme');
+    const tier1ThemeParam = $page.url.searchParams.get('tier1Theme');
     const forkParam = $page.url.searchParams.get('fork');
 
     if (forkParam) {
@@ -157,14 +228,35 @@
         const src: BlueprintResponse = await forkRes.json();
         bpName = `${src.name} (Remix)`;
         bpDescription = src.description;
-        spec = { ...src.spec };
+        spec = { ...spec, ...src.spec };
       }
-    } else if (tier1Param) {
-      spec.art = null;
-      spec.tier1ArtId = tier1Param;
-    } else if (artParam) {
-      spec.art = artParam;
-      spec.tier1ArtId = null;
+    } else {
+      if (tier1Param) {
+        spec.art = null;
+        spec.tier1ArtId = tier1Param;
+      } else if (artParam && catalog) {
+        const preset = catalog.art.find((a) => a.id === artParam);
+        if (preset) applyArtPreset(preset);
+      }
+
+      if (wmParam) {
+        spec.art = null;
+        spec.tier1ArtId = null;
+        spec.wm = wmParam;
+        ensureShellCompatibleWithWm(wmParam);
+      }
+      if (shellParam) {
+        spec.art = null;
+        spec.tier1ArtId = null;
+        spec.shell = shellParam;
+      }
+      if (tier1ThemeParam) {
+        spec.tier1ThemeId = tier1ThemeParam;
+        spec.theme = null;
+      } else if (themeParam) {
+        spec.tier1ThemeId = null;
+        spec.theme = themeParam;
+      }
     }
 
     await revalidate();
@@ -185,7 +277,12 @@
           name: bpName,
           description: bpDescription,
           author: bpAuthor,
-          tags: [selectedFamily, spec.profile, ...(spec.compute ?? [])],
+          tags: [
+            selectedFamily,
+            spec.profile,
+            ...(validation?.effectiveWm ? [validation.effectiveWm] : []),
+            ...(spec.compute ?? [])
+          ],
           isPublic: true,
           spec
         })
@@ -208,8 +305,8 @@
 <h1>Multi-Axis Composer</h1>
 <p class="muted">
   Target <strong>amd64</strong>, <strong>aarch64</strong>, or <strong>Apple Silicon</strong> as a
-  first-class platform, then combine Profile, Desktop Art Pack, Capability Modules, Compute Stack,
-  and Disk Layout.
+  first-class platform, then stack Profile, Window Manager, Compatible Shell &amp; Layout, Visual
+  Theme, Compute Stack, and Disk Layout.
 </p>
 
 {#if validation}
@@ -218,6 +315,11 @@
       <strong>{validation.valid ? 'Configuration Valid' : 'Validation Errors'}</strong>
       <span class="badge" style="margin-left: 0.5rem;">{validation.platformFamily}</span>
       <span class="badge">{validation.system}</span>
+      {#if validation.effectiveWm}
+        <span class="badge">
+          {validation.effectiveWm} + {validation.effectiveShell} + {validation.effectiveTheme}
+        </span>
+      {/if}
       {#if !validation.valid}
         <span style="color: var(--red); margin-left: 0.75rem;">{validation.errors.join(' · ')}</span>
       {/if}
@@ -333,7 +435,10 @@
               checked={spec.profile === prof.id}
               onchange={() => {
                 spec.profile = prof.id;
-                if (prof.defaultArt && !spec.tier1ArtId) spec.art = prof.defaultArt;
+                if (prof.defaultArt && !spec.tier1ArtId) {
+                  const preset = catalog!.art.find((a) => a.id === prof.defaultArt);
+                  if (preset) applyArtPreset(preset);
+                }
                 revalidate();
               }}
             />
@@ -346,52 +451,124 @@
       </div>
     </div>
 
-    <div class="card">
-      <h3>4. Desktop Art Pack (DE + Apps + Theme)</h3>
-      <div class="stack">
-        {#each compatibleArt as art}
-          <label class="option-row" class:selected={spec.art === art.id && !spec.tier1ArtId}>
-            <input
-              type="radio"
-              name="art"
-              checked={spec.art === art.id && !spec.tier1ArtId}
-              onchange={() => {
-                spec.art = art.id;
-                spec.tier1ArtId = null;
-                revalidate();
-              }}
-            />
-            <div style="flex: 1;">
-              <div class="row-between">
-                <strong>{art.name}</strong>
-                <span class="badge badge-{art.cachePolicy}">{art.cachePolicy}</span>
-              </div>
-              <div class="muted small">{art.desktop} · {art.preview.apps.slice(0, 4).join(', ')}</div>
-            </div>
-          </label>
-        {/each}
+    <div class="card" style="grid-column: 1 / -1;">
+      <h3>4. Composable Desktop Art Stack (WM &times; Shell/Layout &times; Visual Theme)</h3>
+      <p class="muted small" style="margin-top: 0;">
+        Start from a curated showcase preset below, or mix any Window Manager, compatible Shell, and
+        Visual Theme freely.
+      </p>
 
-        {#each catalog.communityArt ?? [] as cart}
-          <label class="option-row" class:selected={spec.tier1ArtId === cart.id}>
-            <input
-              type="radio"
-              name="art"
-              checked={spec.tier1ArtId === cart.id}
-              onchange={() => {
-                spec.art = null;
-                spec.tier1ArtId = cart.id;
-                revalidate();
-              }}
-            />
-            <div style="flex: 1;">
-              <div class="row-between">
-                <strong>{cart.name} (Community)</strong>
-                <span class="badge badge-nixos-cache">Tier-1</span>
-              </div>
-              <div class="muted small">by {cart.author} · {cart.desktop}</div>
-            </div>
-          </label>
+      <div class="presets-bar">
+        <span class="muted small" style="font-weight: 600;">Quick Showcases:</span>
+        {#each compatibleShowcases as preset}
+          <button
+            type="button"
+            class="preset-btn"
+            class:selected={spec.art === preset.id || spec.tier1ArtId === preset.id}
+            onclick={() => {
+              applyArtPreset(preset);
+              revalidate();
+            }}
+          >
+            {preset.name}
+          </button>
         {/each}
+      </div>
+
+      <div class="grid grid-3" style="margin-top: 0.9rem;">
+        <div>
+          <h4 class="layer-head">A. Window Manager ({compatibleWms.length})</h4>
+          <div class="stack">
+            {#each compatibleWms as w}
+              <label class="option-row" class:selected={spec.wm === w.id}>
+                <input
+                  type="radio"
+                  name="wm"
+                  checked={spec.wm === w.id}
+                  onchange={() => {
+                    spec.art = null;
+                    spec.tier1ArtId = null;
+                    spec.wm = w.id;
+                    ensureShellCompatibleWithWm(w.id);
+                    revalidate();
+                  }}
+                />
+                <div style="flex: 1;">
+                  <div class="row-between">
+                    <strong>{w.name}</strong>
+                    <span class="badge badge-{w.cachePolicy}">{w.cachePolicy}</span>
+                  </div>
+                  <div class="muted small">family: <code>{w.family}</code></div>
+                </div>
+              </label>
+            {/each}
+          </div>
+        </div>
+
+        <div>
+          <h4 class="layer-head">B. Compatible Shell ({compatibleShells.length})</h4>
+          <div class="stack">
+            {#each compatibleShells as sh}
+              <label class="option-row" class:selected={spec.shell === sh.id}>
+                <input
+                  type="radio"
+                  name="shell"
+                  checked={spec.shell === sh.id}
+                  onchange={() => {
+                    spec.art = null;
+                    spec.tier1ArtId = null;
+                    spec.shell = sh.id;
+                    revalidate();
+                  }}
+                />
+                <div style="flex: 1;">
+                  <div class="row-between">
+                    <strong>{sh.name}</strong>
+                    <span class="badge">{sh.layout?.panelPosition ?? 'custom'}</span>
+                  </div>
+                  <div class="muted small">{sh.description}</div>
+                </div>
+              </label>
+            {/each}
+          </div>
+        </div>
+
+        <div>
+          <h4 class="layer-head">C. Visual Theme (Any WM/Shell)</h4>
+          <div class="stack">
+            {#each allThemes as th}
+              {@const isSelected = th.tier === 1 ? spec.tier1ThemeId === th.id : spec.theme === th.id && !spec.tier1ThemeId}
+              <label class="option-row" class:selected={isSelected}>
+                <input
+                  type="radio"
+                  name="theme"
+                  checked={isSelected}
+                  onchange={() => {
+                    if (th.tier === 1) {
+                      spec.tier1ThemeId = th.id;
+                      spec.theme = null;
+                    } else {
+                      spec.tier1ThemeId = null;
+                      spec.theme = th.id;
+                    }
+                    revalidate();
+                  }}
+                />
+                <div style="flex: 1;">
+                  <div class="row-between">
+                    <strong>{th.name}</strong>
+                    <span class="badge">{th.polarity}{th.tier === 1 ? ' · T1' : ''}</span>
+                  </div>
+                  <div class="swatches" style="margin-top: 0.35rem;">
+                    {#each th.swatches as col}
+                      <span class="swatch-mini" style="background: {col}" title={col}></span>
+                    {/each}
+                  </div>
+                </div>
+              </label>
+            {/each}
+          </div>
+        </div>
       </div>
     </div>
 
@@ -420,9 +597,9 @@
       </div>
     </div>
 
-    <div class="card" style="grid-column: 1 / -1;">
+    <div class="card">
       <h3>6. Extra Capability Modules ({targetSystem})</h3>
-      <div class="grid grid-2">
+      <div class="stack">
         {#each compatibleModules as mod}
           {@const fromProfile = validation?.effectiveModules.includes(mod.id) && !spec.modules.includes(mod.id)}
           <label class="option-row" class:selected={spec.modules.includes(mod.id) || fromProfile}>
@@ -506,6 +683,37 @@
     display: flex;
     flex-direction: column;
     gap: 0.55rem;
+  }
+  .presets-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .preset-btn {
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #101521;
+    color: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .preset-btn.selected {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.15);
+  }
+  .layer-head {
+    margin: 0 0 0.5rem;
+    font-size: 0.92rem;
+    color: var(--accent);
+  }
+  .swatch-mini {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
   }
   .option-row {
     display: flex;
