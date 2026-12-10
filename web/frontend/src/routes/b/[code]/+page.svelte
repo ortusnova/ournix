@@ -50,7 +50,10 @@
     <ul class="axis-list">
       <li><strong>Platform:</strong> <code>{bp.spec.platform}</code> ({bp.validation.platformFamily} · <code>{bp.validation.system}</code>)</li>
       <li><strong>Profile:</strong> <code>{bp.spec.profile}</code></li>
-      <li><strong>Art Pack:</strong> <code>{bp.spec.tier1ArtId ?? bp.spec.art ?? 'none'}</code></li>
+      <li><strong>Window Manager:</strong> <code>{bp.validation.effectiveWm ?? bp.spec.wm ?? 'none'}</code></li>
+      <li><strong>Shell &amp; Layout:</strong> <code>{bp.validation.effectiveShell ?? bp.spec.shell ?? 'terminal-tmux-zsh'}</code></li>
+      <li><strong>Visual Theme:</strong> <code>{bp.validation.effectiveTheme ?? bp.spec.tier1ThemeId ?? bp.spec.theme ?? 'midnight-breeze'}</code></li>
+      <li><strong>Art Showcase:</strong> <code>{bp.spec.tier1ArtId ?? bp.spec.art ?? 'custom mix'}</code></li>
       <li><strong>Machine:</strong> <code>{bp.spec.machine ?? 'auto-detect on live ISO'}</code></li>
       <li><strong>Disk Layout:</strong> <code>{bp.spec.diskLayout}</code></li>
       <li><strong>Compute:</strong> <code>{bp.spec.compute.join(', ') || 'none'}</code></li>

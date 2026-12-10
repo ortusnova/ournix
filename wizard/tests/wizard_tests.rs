@@ -1,4 +1,4 @@
-use ournix::catalog::{Blueprint, CachePolicy, Catalog, DiskRoleSpec, Tier1ArtSpec};
+use ournix::catalog::{Blueprint, CachePolicy, Catalog, DiskRoleSpec, Tier1ArtSpec, Tier1ThemeSpec};
 use ournix::disk::{is_virtual_non_target_disk, resolve_disk_roles, BlockDevice};
 use ournix::generator::{render_flake_nix, write_generated_config, GenerateConfig};
 use ournix::hardware::{diff_quirks, match_hardware, DmiInfo, HardwareFacts, PciDevice};
@@ -353,4 +353,87 @@ fn test_multi_arch_platforms_and_apple_silicon_matching() {
         "expected cross-arch error, got: {:?}",
         mismatch_val.errors
     );
+}
+
+#[test]
+fn test_composable_wm_shell_theme_layering() {
+    let cat = load_test_catalog();
+
+    // 1. Cross-WM theme stacking: Nord Frost onto Plasma top-3col + KWin
+    let plasma_nord = Blueprint {
+        platform: "x86_64-systemd-boot".into(),
+        profile: "workstation-dev".into(),
+        wm: Some("kwin".into()),
+        shell: Some("plasma-top-3col".into()),
+        theme: Some("nord-frost".into()),
+        disk_layout: "single-disk-btrfs".into(),
+        ..Default::default()
+    };
+    let v1 = cat.validate_blueprint(&plasma_nord);
+    assert!(v1.errors.is_empty(), "unexpected errors: {:?}", v1.errors);
+    assert_eq!(v1.effective_wm.as_deref(), Some("kwin"));
+    assert_eq!(v1.effective_shell.as_deref(), Some("plasma-top-3col"));
+    assert_eq!(v1.effective_theme.as_deref(), Some("nord-frost"));
+    assert_eq!(v1.cache_policy, CachePolicy::NixosCache);
+
+    // 2. Same visual theme stacked onto Niri + Waybar/Fuzzel/Mako
+    let niri_nord = Blueprint {
+        wm: Some("niri".into()),
+        shell: Some("waybar-fuzzel-mako".into()),
+        theme: Some("nord-frost".into()),
+        ..plasma_nord.clone()
+    };
+    let v2 = cat.validate_blueprint(&niri_nord);
+    assert!(v2.errors.is_empty(), "unexpected errors: {:?}", v2.errors);
+    assert_eq!(v2.effective_wm.as_deref(), Some("niri"));
+    assert_eq!(v2.effective_shell.as_deref(), Some("waybar-fuzzel-mako"));
+    assert_eq!(v2.effective_theme.as_deref(), Some("nord-frost"));
+
+    // 3. Incompatible WM + Shell rejected cleanly
+    let bad_combo = Blueprint {
+        wm: Some("niri".into()),
+        shell: Some("plasma-top-3col".into()),
+        ..plasma_nord.clone()
+    };
+    let v3 = cat.validate_blueprint(&bad_combo);
+    assert!(
+        v3.errors.iter().any(|e| e.contains("incompatible with WM")),
+        "expected incompatibility error, got: {:?}",
+        v3.errors
+    );
+
+    // 4. Community Tier-1 Theme generation writes tier1-theme.json and references it
+    let tmp = tempfile::tempdir().unwrap();
+    let mut disk_devices = HashMap::new();
+    disk_devices.insert("root".into(), "/dev/vda".into());
+    let t1_bp = Blueprint {
+        platform: "x86_64-systemd-boot".into(),
+        profile: "workstation-dev".into(),
+        wm: Some("niri".into()),
+        shell: Some("waybar-fuzzel-mako".into()),
+        tier1_theme: Some(Tier1ThemeSpec {
+            id: "solar-dusk".into(),
+            name: "Solar Dusk".into(),
+            polarity: "dark".into(),
+            ..Default::default()
+        }),
+        disk_layout: "single-disk-btrfs".into(),
+        ..Default::default()
+    };
+    let cfg = GenerateConfig {
+        hostname: "remix-box".into(),
+        username: "brian".into(),
+        password: "changeme".into(),
+        ssh_keys: vec![],
+        ournix_flake_url: "path:/etc/ournix/flake".into(),
+        blueprint: t1_bp,
+        disk_devices,
+        hardware: None,
+    };
+    write_generated_config(tmp.path(), &cfg).unwrap();
+    let flake_nix = render_flake_nix(&cfg);
+    assert!(flake_nix.contains("wm = \"niri\";"));
+    assert!(flake_nix.contains("shell = \"waybar-fuzzel-mako\";"));
+    assert!(flake_nix.contains("builtins.fromJSON (builtins.readFile ./tier1-theme.json)"));
+    assert!(tmp.path().join("tier1-theme.json").is_file());
 }

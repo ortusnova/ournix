@@ -2,12 +2,16 @@
 
 let
   # Strict allowlist of nixpkgs attributes permitted in Tier-1 data-only
-  # Community Art Packs (no arbitrary Nix expressions, zero code execution).
+  # Community Art Packs & Compositions (zero arbitrary Nix code execution).
   tier1Allowlist = {
+    wms = [ "kwin" "kwin-arches-patched" "niri" "hyprland" "none" ];
+    shells = [ "plasma-top-3col" "plasma-minimal" "waybar-fuzzel-mako" "terminal-tmux-zsh" ];
     desktops = [ "plasma6" "none" ];
+    polarities = [ "dark" "light" ];
     colorSchemes = [ "BreezeLight" "BreezeDark" ];
     themes = [ "breeze-dark" "breeze-light" "default" ];
-    iconThemes = [ "breeze" "breeze-dark" "Adwaita" ];
+    iconThemes = [ "breeze" "breeze-dark" "Papirus-Dark" "Papirus-Light" "Adwaita" ];
+    cursorThemes = [ "breeze_cursors" "Bibata-Modern-Ice" "Bibata-Modern-Classic" ];
     fonts = [
       "JetBrainsMono Nerd Font"
       "DejaVuSansM Nerd Font Mono"
@@ -39,7 +43,7 @@ let
     ];
     konsoleColorSchemes = [ "GreenOnBlack" "Breeze" "DarkPastels" ];
     terminals = [ "alacritty" "wezterm" "konsole" "none" ];
-    shells = [ "zsh-bullet-train" "zsh-minimal" ];
+    shellsPreset = [ "zsh-bullet-train" "zsh-minimal" ];
   };
 
   resolveAppPkg = pkgs: name:
@@ -89,6 +93,9 @@ let
         conflicts = [ ];
         cachePolicy = "nixos-cache";
         inherit desktop;
+        wm = if desktop == "plasma6" then "kwin" else "none";
+        shell = if desktop == "plasma6" then "plasma-minimal" else "terminal-tmux-zsh";
+        theme = "midnight-breeze";
         preview = {
           summary = spec.description or name;
           palette = spec.palette or [ "#1b1e20" "#232629" "#3daee9" "#2ecc71" ];
@@ -175,5 +182,5 @@ let
     };
 in
 {
-  inherit tier1Allowlist tier1ArtToModules;
+  inherit tier1Allowlist tier1ArtToModules resolveAppPkg;
 }

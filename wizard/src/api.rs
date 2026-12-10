@@ -1,4 +1,4 @@
-use crate::catalog::{Blueprint, Tier1ArtSpec};
+use crate::catalog::{Blueprint, Tier1ArtSpec, Tier1ThemeSpec};
 use crate::hardware::HardwareFacts;
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -13,6 +13,8 @@ pub struct BlueprintApiResponse {
     pub spec: Blueprint,
     #[serde(default)]
     pub tier1_art: Option<Tier1ArtSpec>,
+    #[serde(default)]
+    pub tier1_theme: Option<Tier1ThemeSpec>,
 }
 
 pub fn fetch_blueprint(api_url: &str, code: &str) -> Result<Blueprint> {
@@ -34,6 +36,9 @@ pub fn fetch_blueprint(api_url: &str, code: &str) -> Result<Blueprint> {
     }
     if bp.tier1_art.is_none() {
         bp.tier1_art = resp.tier1_art;
+    }
+    if bp.tier1_theme.is_none() {
+        bp.tier1_theme = resp.tier1_theme;
     }
     Ok(bp)
 }

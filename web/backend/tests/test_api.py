@@ -16,7 +16,10 @@ def reset_db():
     init_db()
     with engine.begin() as conn:
         conn.execute(
-            text("TRUNCATE TABLE blueprints, art_packs, hardware_submissions RESTART IDENTITY CASCADE")
+            text(
+                "TRUNCATE TABLE blueprints, theme_packs, art_packs, hardware_submissions "
+                "RESTART IDENTITY CASCADE"
+            )
         )
     yield
 
@@ -26,7 +29,10 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     iso_dir = tmp_path / "isos"
     iso_dir.mkdir()
     (iso_dir / "ournix-generic-test.iso").write_bytes(b"ISO9660_DUMMY_PAYLOAD")
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
     monkeypatch.setenv("OURNIX_ISO_DIR", str(iso_dir))
+    monkeypatch.setenv("OURNIX_UPLOAD_DIR", str(upload_dir))
     monkeypatch.setenv("OURNIX_CACHE_URL", "http://127.0.0.1:8085")
     monkeypatch.setenv("OURNIX_CACHE_PUBKEY", "ournix-local-1:TESTKEY==")
     with TestClient(app) as c:
@@ -256,3 +262,216 @@ def test_multi_arch_platforms_and_cross_arch_validation(client: TestClient) -> N
     )
     assert bad_arch.status_code == 422
     assert any("aarch64-linux" in msg for msg in bad_arch.json()["detail"])
+
+
+def test_composable_tier1_theme_and_cross_wm_stacking(client: TestClient) -> None:
+    # 1. Invalid hex color rejected on Tier-1 theme
+    bad_theme = client.post(
+        "/api/themes",
+        json={
+            "id": "bad-hex",
+            "name": "Bad Hex",
+            "polarity": "dark",
+            "palette": {"bg": "not-a-color"},
+        },
+    )
+    assert bad_theme.status_code == 422
+
+    # 2. Publish valid Community Tier-1 Theme
+    good_theme = client.post(
+        "/api/themes",
+        json={
+            "id": "dracula-remix",
+            "name": "Dracula Remix",
+            "description": "Purple night palette stackable on Plasma, Niri, or Hyprland",
+            "author": "alice",
+            "polarity": "dark",
+            "palette": {
+                "bg": "#282a36",
+                "surface": "#44475a",
+                "fg": "#f8f8f2",
+                "muted": "#6272a4",
+                "accent": "#bd93f9",
+                "accent2": "#ff79c6",
+                "success": "#50fa7b",
+                "warning": "#f1fa8c",
+                "urgent": "#ff5555",
+            },
+            "fontUi": "Noto Sans",
+            "fontMono": "JetBrainsMono Nerd Font",
+            "iconTheme": "Papirus-Dark",
+            "cursorTheme": "Bibata-Modern-Ice",
+            "rounding": 8,
+        },
+    )
+    assert good_theme.status_code == 201, good_theme.text
+
+    like_resp = client.post("/api/themes/dracula-remix/like")
+    assert like_resp.status_code == 200
+    assert like_resp.json()["likesCount"] == 1
+
+    cat = client.get("/api/catalog").json()
+    assert len(cat["wms"]) >= 5
+    assert len(cat["shells"]) >= 4
+    assert len(cat["themes"]) >= 5
+    assert any(t["id"] == "dracula-remix" for t in cat["communityThemes"])
+
+    # 3. Stack the same community Tier-1 theme onto Niri + Waybar AND onto KWin + Plasma 3-col
+    for wm, shell in [
+        ("niri", "waybar-fuzzel-mako"),
+        ("kwin", "plasma-top-3col"),
+    ]:
+        bp = client.post(
+            "/api/blueprints",
+            json={
+                "name": f"Dracula on {wm}",
+                "spec": {
+                    "platform": "x86_64-systemd-boot",
+                    "profile": "workstation-dev",
+                    "wm": wm,
+                    "shell": shell,
+                    "tier1ThemeId": "dracula-remix",
+                    "diskLayout": "single-disk-btrfs",
+                },
+            },
+        )
+        assert bp.status_code == 201, bp.text
+        body = bp.json()
+        assert body["validation"]["effectiveWm"] == wm
+        assert body["validation"]["effectiveShell"] == shell
+        assert body["validation"]["effectiveTheme"] == "dracula-remix"
+        assert body["tier1Theme"]["id"] == "dracula-remix"
+        assert "tier1-theme.json" in body["flakeNix"]
+
+    # 4. Reject incompatible WM + Shell in blueprint validation
+    bad_bp = client.post(
+        "/api/blueprints",
+        json={
+            "name": "Invalid Niri Plasma",
+            "spec": {
+                "platform": "x86_64-systemd-boot",
+                "profile": "workstation-dev",
+                "wm": "niri",
+                "shell": "plasma-top-3col",
+                "theme": "nord-frost",
+                "diskLayout": "single-disk-btrfs",
+            },
+        },
+    )
+    assert bad_bp.status_code == 422
+    assert any("incompatible with WM" in msg for msg in bad_bp.json()["detail"])
+
+    # 5. Publish a Community Composable Desktop Art showcase referencing WM + Shell + Tier-1 Theme
+    bad_comp = client.post(
+        "/api/art",
+        json={
+            "id": "broken-comp",
+            "name": "Broken",
+            "wm": "niri",
+            "shell": "plasma-minimal",
+            "themeId": "nord-frost",
+        },
+    )
+    assert bad_comp.status_code == 422
+
+    good_comp = client.post(
+        "/api/art",
+        json={
+            "id": "alice-dracula-niri",
+            "name": "Alice Dracula Niri",
+            "description": "Niri + Waybar/Fuzzel/Mako + Dracula Remix theme",
+            "author": "alice",
+            "wm": "niri",
+            "shell": "waybar-fuzzel-mako",
+            "tier1ThemeId": "dracula-remix",
+            "apps": ["firefox", "alacritty"],
+        },
+    )
+    assert good_comp.status_code == 201, good_comp.text
+    assert good_comp.json()["wm"] == "niri"
+    assert good_comp.json()["tier1ThemeId"] == "dracula-remix"
+
+    bp_from_art = client.post(
+        "/api/blueprints",
+        json={
+            "name": "Using Composable Community Art",
+            "spec": {
+                "platform": "x86_64-systemd-boot",
+                "profile": "workstation-dev",
+                "tier1ArtId": "alice-dracula-niri",
+                "diskLayout": "single-disk-btrfs",
+            },
+        },
+    )
+    assert bp_from_art.status_code == 201, bp_from_art.text
+    assert bp_from_art.json()["validation"]["effectiveWm"] == "niri"
+    assert bp_from_art.json()["validation"]["effectiveShell"] == "waybar-fuzzel-mako"
+    assert bp_from_art.json()["validation"]["effectiveTheme"] == "dracula-remix"
+
+
+def test_screenshot_upload_and_community_art_screenshots(client: TestClient) -> None:
+    # 1. Curated catalog packs ship screenshot previews
+    cat = client.get("/api/catalog").json()
+    assert all(len(a["preview"].get("screenshots", [])) >= 1 for a in cat["art"])
+
+    # 2. Reject invalid non-image upload
+    bad_up = client.post(
+        "/api/uploads/screenshot",
+        files={"file": ("not-image.txt", b"hello world", "text/plain")},
+    )
+    assert bad_up.status_code == 422
+
+    # 3. Upload valid minimal PNG
+    minimal_png = (
+        b"\x89PNG\r\n\x1a\n"
+        b"\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde"
+        b"\x00\x00\x00\x0cIDATx\x9cc`\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\xc9\xfe\x92\xef"
+        b"\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+    up = client.post(
+        "/api/uploads/screenshot",
+        files={"file": ("desktop.png", minimal_png, "image/png")},
+    )
+    assert up.status_code == 201, up.text
+    shot_url = up.json()["url"]
+    assert shot_url.startswith("/api/uploads/")
+
+    fetched = client.get(shot_url)
+    assert fetched.status_code == 200
+    assert fetched.content == minimal_png
+
+    # 4. Reject unsafe screenshot URL scheme in Art creation
+    bad_art = client.post(
+        "/api/art",
+        json={
+            "id": "xss-art",
+            "name": "Bad Shot",
+            "wm": "niri",
+            "shell": "waybar-fuzzel-mako",
+            "themeId": "nord-frost",
+            "screenshots": ["javascript:alert(1)"],
+        },
+    )
+    assert bad_art.status_code == 422
+
+    # 5. Create Community Art Showcase with uploaded screenshot and inspect catalog
+    good_art = client.post(
+        "/api/art",
+        json={
+            "id": "brian-nord-shot",
+            "name": "Nord With Shot",
+            "description": "Uploaded screenshot showcase",
+            "author": "brian",
+            "wm": "niri",
+            "shell": "waybar-fuzzel-mako",
+            "themeId": "nord-frost",
+            "apps": ["firefox", "alacritty"],
+            "screenshots": [shot_url],
+        },
+    )
+    assert good_art.status_code == 201, good_art.text
+    assert good_art.json()["screenshots"] == [shot_url]
+
+    cat2 = client.get("/api/catalog").json()
+    matched = next(a for a in cat2["communityArt"] if a["id"] == "brian-nord-shot")
+    assert matched["preview"]["screenshots"] == [shot_url]

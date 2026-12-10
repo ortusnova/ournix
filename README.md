@@ -14,8 +14,27 @@ Everything compiles around one catalog contract (`nix eval .#catalog --json`):
 | **Compute** | [`catalog/compute/`](catalog/compute) | Vendor × API GPU stacks (`amd-vulkan`, `amd-rocm`, `apple-asahi-vulkan`, `intel-vulkan`, `nvidia-vulkan`, `nvidia-cuda`) with `cachePolicy` badges. |
 | **Modules** | [`catalog/modules/`](catalog/modules) | Granular system capabilities (`core`, `dev-tools`, `dev-toolchains`, `dev-services`, `containers`, `recovery-tools`, `server-base`, `server-inference`, `homelab-*`). |
 | **Profiles** | [`catalog/profiles/`](catalog/profiles) | Curated use-cases (`workstation-dev`, `headless-server`, `llm-inference`) with SSH/firewall posture. |
-| **Desktop Art** | [`catalog/art/`](catalog/art) | Hardware-free DE + apps + theme packs (`arches-breeze-3col`, `midnight-plasma`, `minimal-terminal`) + safe schema-validated **Tier-1 Community Art Packs** ([`lib/tier1-art.nix`](lib/tier1-art.nix)). |
+| **Window Managers** | [`catalog/wms/`](catalog/wms) | Display server & Wayland/KDE compositors (`kwin`, `kwin-arches-patched`, `niri`, `hyprland`, `none`). |
+| **Desktop Shells** | [`catalog/shells/`](catalog/shells) | Widget layouts, bars, launchers, tiling geometry & keybinds (`plasma-top-3col`, `plasma-minimal`, `waybar-fuzzel-mako`, `terminal-tmux-zsh`) declaring `compatibleWms` and reading `config.ournix.theme`. |
+| **Visual Themes** | [`catalog/themes/`](catalog/themes) | WM- & shell-agnostic semantic palettes, polarity, fonts, icons & cursors (`arches-breeze`, `midnight-breeze`, `nord-frost`, `catppuccin-mocha`, `gruvbox-dark`) + safe JSON **Tier-1 Community Themes** ([`lib/tier1-theme.nix`](lib/tier1-theme.nix)). |
+| **Desktop Art** | [`catalog/art/`](catalog/art) | Named showcase compositions (`WM × Shell/Layout × Visual Theme`) such as `arches-breeze-3col`, `midnight-plasma`, `nord-niri-minimal`, `catppuccin-hyprland`, and `minimal-terminal`, installable as-is or remixed layer-by-layer. |
 | **Disk Layouts** | [`catalog/disk-layouts/`](catalog/disk-layouts) | Parameterized `disko` layouts (`single-disk-ext4`, `single-disk-btrfs`, `llm-workstation`, `taichi-dualboot`) using natural-language disk role descriptors. |
+
+### Composable Desktop Art
+
+Every desktop environment look is decomposed into three orthogonal layers (`lib/theme-module.nix` defines `ournix.theme`):
+
+```nix
+ournix.lib.mkSystem {
+  hostname = "workstation";
+  platform = "x86_64-systemd-boot";
+  profile  = "workstation-dev";
+  # Mix any WM + compatible Shell + any Author's Visual Theme:
+  wm    = "kwin";            # or "niri", "hyprland", "none"
+  shell = "plasma-top-3col"; # or "waybar-fuzzel-mako" (for niri/hyprland)
+  theme = "nord-frost";      # stacks identically onto Plasma, Niri, or Hyprland
+}
+```
 
 Power users and existing hosts compose systems cleanly via [`lib.mkSystem`](lib/default.nix) (see `p1-vm` and `taichi` in [`flake.nix`](flake.nix)), while curious users download **one Generic Live ISO** (`nix build .#generic-iso`), enter a 6-character Blueprint short code from the Web UI (or compose locally in the Rust TUI), let `ournix` auto-match their hardware and disks, and stream binaries straight from the binary cache.
 

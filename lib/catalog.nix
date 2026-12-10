@@ -1,4 +1,4 @@
-{ lib, tier1Allowlist }:
+{ lib, tier1Allowlist, tier1ThemeAllowlist }:
 
 let
   loadCategory = dir: names:
@@ -70,9 +70,34 @@ let
     "llm-inference"
   ];
 
+  wms = loadCategory ../catalog/wms [
+    "kwin"
+    "kwin-arches-patched"
+    "niri"
+    "hyprland"
+    "none"
+  ];
+
+  shells = loadCategory ../catalog/shells [
+    "plasma-top-3col"
+    "plasma-minimal"
+    "waybar-fuzzel-mako"
+    "terminal-tmux-zsh"
+  ];
+
+  themes = loadCategory ../catalog/themes [
+    "arches-breeze"
+    "midnight-breeze"
+    "nord-frost"
+    "catppuccin-mocha"
+    "gruvbox-dark"
+  ];
+
   art = loadCategory ../catalog/art [
     "arches-breeze-3col"
     "midnight-plasma"
+    "nord-niri-minimal"
+    "catppuccin-hyprland"
     "minimal-terminal"
   ];
 
@@ -84,13 +109,13 @@ let
   ];
 
   units = {
-    inherit quirks machines platforms compute modules profiles art diskLayouts;
+    inherit quirks machines platforms compute modules profiles wms shells themes art diskLayouts;
   };
 
   stripUnit = u: u.meta;
 
   catalogData = {
-    version = 1;
+    version = 2;
     name = "Ournix";
     quirks = map stripUnit (builtins.attrValues quirks);
     machines = map stripUnit (builtins.attrValues machines);
@@ -98,9 +123,12 @@ let
     compute = map stripUnit (builtins.attrValues compute);
     modules = map stripUnit (builtins.attrValues modules);
     profiles = map stripUnit (builtins.attrValues profiles);
+    wms = map stripUnit (builtins.attrValues wms);
+    shells = map stripUnit (builtins.attrValues shells);
+    themes = map stripUnit (builtins.attrValues themes);
     art = map stripUnit (builtins.attrValues art);
     diskLayouts = map stripUnit (builtins.attrValues diskLayouts);
-    inherit tier1Allowlist;
+    inherit tier1Allowlist tier1ThemeAllowlist;
   };
 
   exportNixosModules = catSet:
@@ -120,11 +148,15 @@ let
     compute = exportNixosModules compute;
     modules = exportNixosModules modules;
     profiles = exportNixosModules profiles;
+    wms = exportNixosModules wms;
+    shells = exportNixosModules shells;
     art = exportNixosModules art;
   };
 
   homeModules = {
     machines = exportHomeModules machines;
+    shells = exportHomeModules shells;
+    themes = exportHomeModules themes;
     art = exportHomeModules art;
   };
 

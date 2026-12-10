@@ -70,6 +70,8 @@
           mkGenericIso
           tier1ArtToModules
           tier1Allowlist
+          tier1ThemeToUnit
+          tier1ThemeAllowlist
           ;
       };
 
@@ -286,6 +288,39 @@
               apps = [ "evil-unlisted-pkg" ];
             }).meta.id
           );
+
+          wmShellIncompatibleTest = builtins.tryEval (
+            (ournixLib.mkSystem {
+              hostname = "incompatible-wm-shell";
+              platform = "x86_64-systemd-boot";
+              wm = "niri";
+              shell = "plasma-top-3col";
+            }).config.system.build.toplevel.drvPath
+          );
+
+          tier1ThemeValid = ournixLib.tier1ThemeToUnit {
+            id = "test-theme";
+            name = "Test Theme";
+            polarity = "dark";
+            palette = {
+              bg = "#111827";
+              surface = "#1f2937";
+              fg = "#f9fafb";
+              muted = "#9ca3af";
+              accent = "#38bdf8";
+              accent2 = "#818cf8";
+              success = "#34d399";
+              warning = "#fbbf24";
+              urgent = "#f87171";
+            };
+          };
+
+          tier1ThemeInvalidTest = builtins.tryEval (
+            (ournixLib.tier1ThemeToUnit {
+              id = "bad-theme";
+              palette.bg = "not-a-hex-color";
+            }).meta.id
+          );
         in
         {
           catalog-check = pkgs.runCommand "ournix-catalog-check" { } ''
@@ -295,6 +330,9 @@
             ${if !platformMismatchTest.success then "" else "echo 'Expected platform mismatch test to fail' && exit 1"}
             ${if tier1Valid.meta.id == "test-art" then "" else "echo 'Tier1 valid art failed' && exit 1"}
             ${if !tier1InvalidTest.success then "" else "echo 'Expected invalid tier1 app to fail' && exit 1"}
+            ${if !wmShellIncompatibleTest.success then "" else "echo 'Expected incompatible WM+shell test to fail' && exit 1"}
+            ${if tier1ThemeValid.meta.id == "test-theme" then "" else "echo 'Tier1 valid theme failed' && exit 1"}
+            ${if !tier1ThemeInvalidTest.success then "" else "echo 'Expected invalid tier1 theme to fail' && exit 1"}
             touch $out
           '';
         }
@@ -305,6 +343,29 @@
             (builtins.unsafeDiscardStringContext self.nixosConfigurations.taichi.config.system.build.toplevel.drvPath);
           eval-e2e-vm = pkgs.writeText "eval-e2e-vm"
             (builtins.unsafeDiscardStringContext self.nixosConfigurations.ournix-e2e-vm.config.system.build.toplevel.drvPath);
+          eval-remix-plasma-nord = pkgs.writeText "eval-remix-plasma-nord"
+            (builtins.unsafeDiscardStringContext (ournixLib.mkSystem {
+              hostname = "remix-plasma-nord";
+              platform = "x86_64-systemd-boot";
+              profile = "workstation-dev";
+              wm = "kwin";
+              shell = "plasma-top-3col";
+              theme = "nord-frost";
+              diskLayout = "single-disk-btrfs";
+              diskDevices = { root = "/dev/vda"; };
+              users.brian = { };
+            }).config.system.build.toplevel.drvPath);
+          eval-remix-niri-catppuccin = pkgs.writeText "eval-remix-niri-catppuccin"
+            (builtins.unsafeDiscardStringContext (ournixLib.mkSystem {
+              hostname = "remix-niri-catppuccin";
+              platform = "x86_64-systemd-boot";
+              profile = "workstation-dev";
+              art = "nord-niri-minimal";
+              theme = "catppuccin-mocha";
+              diskLayout = "single-disk-ext4";
+              diskDevices = { root = "/dev/vda"; };
+              users.brian = { };
+            }).config.system.build.toplevel.drvPath);
         }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-linux") {
           eval-aarch64-e2e-vm = pkgs.writeText "eval-aarch64-e2e-vm"

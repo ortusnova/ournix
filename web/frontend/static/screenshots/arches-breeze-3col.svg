@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="bg-arches" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1d2430"/>
+      <stop offset="50%" stop-color="#223247"/>
+      <stop offset="100%" stop-color="#19212c"/>
+    </linearGradient>
+    <linearGradient id="accent-glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3daee9"/>
+      <stop offset="100%" stop-color="#2ecc71"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Desktop wallpaper -->
+  <rect width="1280" height="720" fill="url(#bg-arches)"/>
+  <circle cx="960" cy="480" r="320" fill="#3daee9" opacity="0.06"/>
+  <circle cx="280" cy="240" r="240" fill="#2ecc71" opacity="0.05"/>
+
+  <!-- 40px Top Non-Floating Breeze Dark Plasma Panel -->
+  <rect x="0" y="0" width="1280" height="40" fill="#232629"/>
+  <rect x="0" y="39" width="1280" height="1" fill="#3daee9" opacity="0.6"/>
+
+  <!-- Kickoff icon -->
+  <circle cx="22" cy="20" r="10" fill="#3daee9"/>
+  <text x="22" y="24" text-anchor="middle" fill="#1b1e20" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700">K</text>
+
+  <!-- 2x2 Pager -->
+  <rect x="46" y="7" width="44" height="26" rx="3" fill="#1b1e20" stroke="#4d565e"/>
+  <rect x="49" y="10" width="17" height="9" rx="1" fill="#3daee9"/>
+  <rect x="69" y="10" width="17" height="9" rx="1" fill="#31363b"/>
+  <rect x="49" y="21" width="17" height="9" rx="1" fill="#31363b"/>
+  <rect x="69" y="21" width="17" height="9" rx="1" fill="#31363b"/>
+
+  <!-- Launchers + 2-row TaskManager -->
+  <rect x="104" y="8" width="24" height="24" rx="4" fill="#31363b"/>
+  <rect x="132" y="8" width="24" height="24" rx="4" fill="#31363b"/>
+  <rect x="160" y="8" width="24" height="24" rx="4" fill="#3daee9" opacity="0.35"/>
+  <rect x="196" y="6" width="136" height="13" rx="2" fill="#3daee9" opacity="0.25" stroke="#3daee9"/>
+  <text x="204" y="16" fill="#eff0f1" font-family="Noto Sans, sans-serif" font-size="9">Dolphin - ~/dev/nixos</text>
+  <rect x="196" y="21" width="136" height="13" rx="2" fill="#31363b"/>
+  <text x="204" y="31" fill="#bdc3c7" font-family="Noto Sans, sans-serif" font-size="9">Konsole - zsh</text>
+  <rect x="338" y="6" width="136" height="13" rx="2" fill="#31363b"/>
+  <text x="346" y="16" fill="#bdc3c7" font-family="Noto Sans, sans-serif" font-size="9">Firefox - Ournix Hub</text>
+
+  <!-- System Tray, Clock & Lock/Logout -->
+  <text x="1055" y="24" fill="#bdc3c7" font-family="Noto Sans, sans-serif" font-size="11">VOL 72%   WIFI   BAT 96%</text>
+  <text x="1195" y="17" fill="#eff0f1" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700">3:42 PM</text>
+  <text x="1195" y="30" fill="#9aa5b1" font-family="Noto Sans, sans-serif" font-size="9">Wed, Dec 9</text>
+
+  <!-- Column 1 (25%): BreezeLight Dolphin File Manager -->
+  <g>
+    <rect x="12" y="52" width="302" height="656" rx="6" fill="#eff0f1" stroke="#3daee9" stroke-width="2"/>
+    <rect x="12" y="52" width="302" height="30" rx="6" fill="#232629"/>
+    <rect x="12" y="72" width="302" height="10" fill="#232629"/>
+    <text x="26" y="71" fill="#eff0f1" font-family="Noto Sans, sans-serif" font-size="12" font-weight="600">Dolphin — ~/dev/nixos</text>
+    <circle cx="296" cy="67" r="5" fill="#da4453"/>
+    <circle cx="280" cy="67" r="5" fill="#f67400"/>
+
+    <rect x="20" y="92" width="84" height="604" rx="4" fill="#e3e5e7"/>
+    <text x="30" y="114" fill="#232629" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700">Places</text>
+    <rect x="24" y="124" width="76" height="22" rx="3" fill="#3daee9" opacity="0.25"/>
+    <text x="30" y="139" fill="#232629" font-family="Noto Sans, sans-serif" font-size="11">nixos</text>
+    <text x="30" y="166" fill="#4d565e" font-family="Noto Sans, sans-serif" font-size="11">catalog/</text>
+    <text x="30" y="188" fill="#4d565e" font-family="Noto Sans, sans-serif" font-size="11">wizard/</text>
+    <text x="30" y="210" fill="#4d565e" font-family="Noto Sans, sans-serif" font-size="11">web/</text>
+
+    <text x="120" y="116" fill="#232629" font-family="Noto Sans, sans-serif" font-size="12" font-weight="700">catalog/art/</text>
+    <rect x="118" y="130" width="184" height="26" rx="4" fill="#3daee9" opacity="0.2"/>
+    <text x="128" y="147" fill="#232629" font-family="DejaVu Sans Mono, monospace" font-size="11">arches-breeze-3col.nix</text>
+    <text x="128" y="177" fill="#232629" font-family="DejaVu Sans Mono, monospace" font-size="11">midnight-plasma.nix</text>
+    <text x="128" y="203" fill="#232629" font-family="DejaVu Sans Mono, monospace" font-size="11">nord-niri-minimal.nix</text>
+    <text x="128" y="229" fill="#232629" font-family="DejaVu Sans Mono, monospace" font-size="11">catppuccin-hyprland.nix</text>
+    <text x="128" y="255" fill="#232629" font-family="DejaVu Sans Mono, monospace" font-size="11">minimal-terminal.nix</text>
+  </g>
+
+  <!-- Column 2 (50%): GreenOnBlack Konsole + Bullet-Train Zsh -->
+  <g>
+    <rect x="322" y="52" width="636" height="656" rx="6" fill="#0d110e" stroke="#2ecc71" stroke-width="2"/>
+    <rect x="322" y="52" width="636" height="30" rx="6" fill="#232629"/>
+    <rect x="322" y="72" width="636" height="10" fill="#232629"/>
+    <text x="336" y="71" fill="#eff0f1" font-family="Noto Sans, sans-serif" font-size="12" font-weight="600">Konsole — Arches (GreenOnBlack + Bullet-Train Zsh)</text>
+
+    <!-- Bullet-Train Powerline Prompt -->
+    <rect x="338" y="102" width="76" height="22" rx="3" fill="#3daee9"/>
+    <text x="348" y="117" fill="#1b1e20" font-family="DejaVu Sans Mono, monospace" font-size="11" font-weight="700">brian</text>
+    <rect x="418" y="102" width="128" height="22" rx="3" fill="#2ecc71"/>
+    <text x="428" y="117" fill="#1b1e20" font-family="DejaVu Sans Mono, monospace" font-size="11" font-weight="700">~/dev/nixos</text>
+    <rect x="550" y="102" width="190" height="22" rx="3" fill="#f67400"/>
+    <text x="560" y="117" fill="#1b1e20" font-family="DejaVu Sans Mono, monospace" font-size="11" font-weight="700">composable-art</text>
+    <text x="338" y="144" fill="#2ecc71" font-family="DejaVu Sans Mono, monospace" font-size="13">$ nix eval .#nixosConfigurations.p1-vm.config.ournix</text>
+
+    <text x="338" y="176" fill="#a3f7b5" font-family="DejaVu Sans Mono, monospace" font-size="12">WM:      kwin-arches-patched (3-col instant tiling)</text>
+    <text x="338" y="198" fill="#a3f7b5" font-family="DejaVu Sans Mono, monospace" font-size="12">Shell:   plasma-top-3col (2x2 virtual desktops)</text>
+    <text x="338" y="220" fill="#a3f7b5" font-family="DejaVu Sans Mono, monospace" font-size="12">Theme:   arches-breeze (BreezeLight + GreenOnBlack)</text>
+    <text x="338" y="242" fill="#a3f7b5" font-family="DejaVu Sans Mono, monospace" font-size="12">Font:    DejaVuSansM Nerd Font Mono @ 10pt</text>
+
+    <rect x="338" y="268" width="604" height="1" fill="#2ecc71" opacity="0.35"/>
+    <text x="338" y="294" fill="#3daee9" font-family="DejaVu Sans Mono, monospace" font-size="12">[ournix] $ fastfetch --minimal</text>
+    <text x="338" y="322" fill="#d9f99d" font-family="DejaVu Sans Mono, monospace" font-size="12">  OS:        Ournix / NixOS 26.11 x86_64</text>
+    <text x="338" y="344" fill="#d9f99d" font-family="DejaVu Sans Mono, monospace" font-size="12">  Compositor: KWin Wayland (Arches Patched)</text>
+    <text x="338" y="366" fill="#d9f99d" font-family="DejaVu Sans Mono, monospace" font-size="12">  Layout:    3-Column Horizontal (0.25 | 0.50 | 0.25)</text>
+    <text x="338" y="388" fill="#d9f99d" font-family="DejaVu Sans Mono, monospace" font-size="12">  Cache:     homelab-cache (pre-built overlays)</text>
+
+    <!-- Konsole Bottom Tab Bar -->
+    <rect x="322" y="676" width="636" height="32" rx="4" fill="#1b1e20"/>
+    <rect x="332" y="680" width="120" height="24" rx="3" fill="#2ecc71" opacity="0.25"/>
+    <text x="346" y="696" fill="#eff0f1" font-family="Noto Sans, sans-serif" font-size="11">1: zsh (nixos)</text>
+    <text x="470" y="696" fill="#9aa5b1" font-family="Noto Sans, sans-serif" font-size="11">2: htop</text>
+  </g>
+
+  <!-- Column 3 (25%): Firefox / Ournix Composer -->
+  <g>
+    <rect x="966" y="52" width="302" height="656" rx="6" fill="#eff0f1" stroke="#7f8c8d"/>
+    <rect x="966" y="52" width="302" height="30" rx="6" fill="#232629"/>
+    <rect x="966" y="72" width="302" height="10" fill="#232629"/>
+    <text x="980" y="71" fill="#eff0f1" font-family="Noto Sans, sans-serif" font-size="12" font-weight="600">Firefox — Ournix Hub</text>
+
+    <rect x="980" y="94" width="274" height="28" rx="14" fill="#dfe2e5"/>
+    <text x="996" y="112" fill="#4d565e" font-family="Noto Sans, sans-serif" font-size="11">https://ournix.local/art</text>
+
+    <rect x="980" y="136" width="274" height="126" rx="8" fill="#ffffff" stroke="#cfd5da"/>
+    <rect x="980" y="136" width="274" height="6" rx="3" fill="url(#accent-glow)"/>
+    <text x="994" y="164" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" font-weight="700">Arches 3-Column Plasma</text>
+    <text x="994" y="186" fill="#52606d" font-family="Noto Sans, sans-serif" font-size="11">WM: kwin-arches-patched</text>
+    <text x="994" y="204" fill="#52606d" font-family="Noto Sans, sans-serif" font-size="11">Shell: plasma-top-3col</text>
+    <text x="994" y="222" fill="#52606d" font-family="Noto Sans, sans-serif" font-size="11">Theme: arches-breeze</text>
+    <rect x="994" y="234" width="22" height="14" rx="3" fill="#eff0f1" stroke="#cbd2d9"/>
+    <rect x="1020" y="234" width="22" height="14" rx="3" fill="#232629"/>
+    <rect x="1046" y="234" width="22" height="14" rx="3" fill="#3daee9"/>
+    <rect x="1072" y="234" width="22" height="14" rx="3" fill="#2ecc71"/>
+  </g>
+</svg>

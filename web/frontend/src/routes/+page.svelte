@@ -54,8 +54,11 @@
         <p class="muted">PCI/USB/DMI-matched fixes exportable to any NixOS flake.</p>
       </div>
       <div class="card">
-        <h3>{catalog.art.length + (catalog.communityArt?.length ?? 0)} Desktop Art Packs</h3>
-        <p class="muted">Shareable themes, apps, and tiling layouts decoupled from hardware.</p>
+        <h3>{catalog.art.length + (catalog.communityArt?.length ?? 0)} Composable Art Looks</h3>
+        <p class="muted">
+          {catalog.wms.length} WMs &times; {catalog.shells.length} Shells &times;
+          {catalog.themes.length + (catalog.communityThemes?.length ?? 0)} Visual Themes, decoupled from hardware.
+        </p>
       </div>
     </div>
   </section>
@@ -68,9 +71,17 @@
     <div class="grid grid-3">
       {#each [...catalog.art, ...(catalog.communityArt ?? [])].slice(0, 3) as art}
         <div class="card">
+          {#if art.preview.screenshots?.[0]}
+            <a href="/art" class="home-shot-link">
+              <img src={art.preview.screenshots[0]} alt="{art.name} preview" class="home-shot-img" />
+            </a>
+          {/if}
           <div class="row-between">
             <strong>{art.name}</strong>
             <span class="badge badge-{art.cachePolicy}">{art.cachePolicy}</span>
+          </div>
+          <div class="muted small" style="margin-top: 0.25rem;">
+            {art.wm ?? art.desktop}{art.shell ? ` + ${art.shell}` : ''}{art.theme ? ` + ${art.theme}` : ''}
           </div>
           <p class="muted small">{art.description}</p>
           <div class="swatches" style="margin: 0.65rem 0;">
@@ -167,5 +178,20 @@
   .bp-card:hover {
     border-color: var(--accent);
     text-decoration: none;
+  }
+  .home-shot-link {
+    display: block;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 0.65rem;
+    background: #090c12;
+  }
+  .home-shot-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 </style>
