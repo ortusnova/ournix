@@ -16,11 +16,11 @@
 
 stdenv.mkDerivation rec {
   pname = "smolvm";
-  version = "1.37.7";
+  version = "1.41.1";
 
   src = fetchurl {
     url = "https://github.com/smol-machines/smolvm/releases/download/v${version}/smolvm-${version}-linux-x86_64.tar.gz";
-    sha256 = "be1fc77abb10e8af9b54b72baf643aa26f2029d55581cd69e6f625c9562b6248";
+    sha256 = "2960a9a65ec6e4c4939bd3b8eb3d9e28a39ee7992f9213fab68157ba76ff10c7";
   };
 
   nativeBuildInputs = [
@@ -51,9 +51,9 @@ stdenv.mkDerivation rec {
     cp -a . "$out/share/smolvm/"
 
     cat > "$out/share/smolvm/lib/libkrun.provenance" <<'EOF'
-    # Written by smolvm.nix from upstream's lib/linux-x86_64/libkrun.provenance at v1.37.7.
-    libkrun=7641156ec061e9ce330ec262998111b2c9284ff3
-    libkrunfw=216959180aca9b7c56125d48a121ae91f0b77d03
+    # Written by smolvm.nix from upstream's lib/linux-x86_64/libkrun.provenance at v1.41.1.
+    libkrun=dab2fe91519a3f671bca821f9327b08da1d06e20
+    libkrunfw=0183e7ed19c0da6c6814ff293ec257611fdb45d9
     EOF
 
     substituteInPlace "$out/share/smolvm/smolvm" \
