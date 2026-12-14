@@ -41,23 +41,6 @@
         "type": "github"
       }
     },
-    "homelab": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796569618,
-        "narHash": "sha256-Io7Fyn3CSZY+UilIUr7P1fjahaDVg/8iBqtl0TPobjA=",
-        "ref": "master",
-        "rev": "855cd3f534f66981063e3bb80612c4bc2b1efa41",
-        "revCount": 2286,
-        "type": "git",
-        "url": "file:///home/brian/dev/homelab"
-      },
-      "original": {
-        "ref": "master",
-        "type": "git",
-        "url": "file:///home/brian/dev/homelab"
-      }
-    },
     "kde-kwin": {
       "flake": false,
       "locked": {
@@ -150,7 +133,6 @@
       "inputs": {
         "disko": "disko",
         "home-manager": "home-manager",
-        "homelab": "homelab",
         "kde-kwin": "kde-kwin",
         "kde-task-manager": "kde-task-manager",
         "nixpkgs": "nixpkgs",

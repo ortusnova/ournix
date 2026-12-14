@@ -29,7 +29,6 @@ jobs:
           attic login homelab https://cache.ournix.lab "$ATTIC_TOKEN"
           nix build --no-link --print-out-paths .#ournix-wizard .#radiance .#smolvm \
             .#nixosConfigurations.p1-vm.config.system.build.toplevel \
-            .#nixosConfigurations.taichi.config.system.build.toplevel \
             | xargs attic push homelab:ournix
 
       - name: Build Generic Live ISO and upload to MinIO
