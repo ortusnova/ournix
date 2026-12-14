@@ -6,7 +6,6 @@
 , kde-kwin
 , kde-task-manager
 , radiance
-, homelab
 }:
 
 let
@@ -201,7 +200,7 @@ let
         else [ ];
 
       specialArgs = {
-        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance homelab;
+        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance;
       };
 
       baseConfigModule = { pkgs, ... }: {
@@ -262,7 +261,7 @@ let
     }:
     let
       specialArgs = {
-        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance homelab;
+        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance;
       };
     in
     lib.nixosSystem {
@@ -348,7 +347,6 @@ let
               kde-kwin.outPath
               kde-task-manager.outPath
               radiance.outPath
-              homelab.outPath
             ];
           };
         })

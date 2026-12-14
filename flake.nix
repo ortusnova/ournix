@@ -34,14 +34,9 @@
       url = "git+https://codeberg.org/StillDeadcode/radiance.git?rev=9daa52a91e309dd98982d2e9cb3209eae2bbc734";
       flake = false;
     };
-
-    homelab = {
-      url = "git+file:///home/brian/dev/homelab?ref=master";
-      flake = false;
-    };
   };
 
-  outputs = { self, nixpkgs, home-manager, plasma-manager, disko, kde-kwin, kde-task-manager, radiance, homelab, ... }:
+  outputs = { self, nixpkgs, home-manager, plasma-manager, disko, kde-kwin, kde-task-manager, radiance, ... }:
     let
       supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
@@ -51,11 +46,11 @@
       };
 
       ournixLib = import ./lib {
-        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance homelab;
+        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance;
       };
 
       specialArgs = {
-        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance homelab;
+        inherit self nixpkgs home-manager plasma-manager disko kde-kwin kde-task-manager radiance;
       };
 
       catalogJsonFor = system:
@@ -103,35 +98,6 @@
           extraNixosModules = [
             { workstation.libvirt.enable = false; }
           ];
-        };
-
-        taichi = ournixLib.mkSystem {
-          hostname = "taichi";
-          platform = "x86_64-systemd-boot";
-          machine = "asrock-x870-taichi";
-          compute = [ "amd-vulkan" "amd-rocm" ];
-          profile = "llm-inference";
-          art = "minimal-terminal";
-          modules = [ "homelab-dev-host" "homelab-ci-runner" "homelab-fleet-backup" ];
-          diskLayout = "taichi-dualboot";
-          diskDevices = {
-            root = "/dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YCNJ0YB19321Z";
-          };
-          users.brian = {
-            linger = true;
-            initialPassword = "changeme";
-            extraGroups = [ "wheel" "networkmanager" "video" "render" "kvm" "podman" ];
-            subUidRanges = [ { startUid = 100000; count = 65536; } ];
-            subGidRanges = [ { startGid = 100000; count = 65536; } ];
-            sshKeys = import ./hosts/taichi/ssh-keys.nix;
-            extraHomeModules = [ ./home/taichi.nix ];
-          };
-        };
-
-        taichi-iso = nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
-          inherit specialArgs;
-          modules = [ ./hosts/taichi-iso ];
         };
 
         # Clean reference headless VM targets used by automated E2E installation tests
@@ -244,7 +210,6 @@
         }
         // nixpkgs.lib.optionalAttrs isX86 {
           iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
-          taichi-iso = self.nixosConfigurations.taichi-iso.config.system.build.isoImage;
           radiance = pkgs.callPackage ./pkgs/radiance.nix {
             radianceSrc = radiance;
           };
@@ -339,8 +304,6 @@
         // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
           eval-p1-vm = pkgs.writeText "eval-p1-vm"
             (builtins.unsafeDiscardStringContext self.nixosConfigurations.p1-vm.config.system.build.toplevel.drvPath);
-          eval-taichi = pkgs.writeText "eval-taichi"
-            (builtins.unsafeDiscardStringContext self.nixosConfigurations.taichi.config.system.build.toplevel.drvPath);
           eval-e2e-vm = pkgs.writeText "eval-e2e-vm"
             (builtins.unsafeDiscardStringContext self.nixosConfigurations.ournix-e2e-vm.config.system.build.toplevel.drvPath);
           eval-remix-plasma-nord = pkgs.writeText "eval-remix-plasma-nord"

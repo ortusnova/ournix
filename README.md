@@ -12,7 +12,7 @@ Everything compiles around one catalog contract (`nix eval .#catalog --json`):
 | **Machines** | [`catalog/machines/`](catalog/machines) | DMI & device-tree matched hardware stacks (`thinkpad-p1-gen7`, `asrock-x870-taichi`, `apple-silicon-mac`, `vm`, `generic-laptop`, `generic-desktop`). |
 | **Platforms** | [`catalog/platforms/`](catalog/platforms) | Multi-arch platform families delineating **amd64** (`x86_64-systemd-boot`, `x86_64-limine`, `x86_64-grub-vm`), **aarch64** (`aarch64-systemd-boot`, `aarch64-grub-vm`), and **apple-silicon** (`apple-silicon`, Asahi `m1n1 -> U-Boot` chain with destructive auto-wipe disabled). |
 | **Compute** | [`catalog/compute/`](catalog/compute) | Vendor × API GPU stacks (`amd-vulkan`, `amd-rocm`, `apple-asahi-vulkan`, `intel-vulkan`, `nvidia-vulkan`, `nvidia-cuda`) with `cachePolicy` badges. |
-| **Modules** | [`catalog/modules/`](catalog/modules) | Granular system capabilities (`core`, `dev-tools`, `dev-toolchains`, `dev-services`, `containers`, `recovery-tools`, `server-base`, `server-inference`, `homelab-*`). |
+| **Modules** | [`catalog/modules/`](catalog/modules) | Granular system capabilities (`core`, `dev-tools`, `dev-toolchains`, `dev-services`, `containers`, `recovery-tools`, `server-base`, `server-inference`, `server-build-tools`). |
 | **Profiles** | [`catalog/profiles/`](catalog/profiles) | Curated use-cases (`workstation-dev`, `headless-server`, `llm-inference`) with SSH/firewall posture. |
 | **Window Managers** | [`catalog/wms/`](catalog/wms) | Display server & Wayland/KDE compositors (`kwin`, `kwin-arches-patched`, `niri`, `hyprland`, `none`). |
 | **Desktop Shells** | [`catalog/shells/`](catalog/shells) | Widget layouts, bars, launchers, tiling geometry & keybinds (`plasma-top-3col`, `plasma-minimal`, `waybar-fuzzel-mako`, `terminal-tmux-zsh`) declaring `compatibleWms` and reading `config.ournix.theme`. |
@@ -36,7 +36,7 @@ ournix.lib.mkSystem {
 }
 ```
 
-Power users and existing hosts compose systems cleanly via [`lib.mkSystem`](lib/default.nix) (see `p1-vm` and `taichi` in [`flake.nix`](flake.nix)), while curious users download **one Generic Live ISO** (`nix build .#generic-iso`), enter a 6-character Blueprint short code from the Web UI (or compose locally in the Rust TUI), let `ournix` auto-match their hardware and disks, and stream binaries straight from the binary cache.
+Power users and existing hosts compose systems cleanly via [`lib.mkSystem`](lib/default.nix) (see `p1-vm` in [`flake.nix`](flake.nix), or import `ournix` from a downstream estate flake), while curious users download **one Generic Live ISO** (`nix build .#generic-iso`), enter a 6-character Blueprint short code from the Web UI (or compose locally in the Rust TUI), let `ournix` auto-match their hardware and disks, and stream binaries straight from the binary cache.
 
 ---
 
@@ -92,18 +92,13 @@ nix flake check
 
 ---
 
-## Existing Hardware Targets (ThinkPad P1 Gen 7 & Taichi Server)
+## Existing Hardware Targets (ThinkPad P1 Gen 7)
 
 - **ThinkPad P1 Gen 7 ISO & QEMU VM:**
   ```bash
   nix build .#iso
   ./scripts/vm-test.sh iso
   ```
-- **Taichi Headless Server & Installer ISO:**
-  ```bash
-  nix build .#taichi-iso -o result-taichi-iso
-  ```
-  See [`hosts/taichi-iso/default.nix`](hosts/taichi-iso/default.nix) for the guarded `sudo install-taichi` workflow targeting the Samsung 9100 PRO with dual-boot Talos partition slots.
 
 ---
 

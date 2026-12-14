@@ -59,9 +59,6 @@ let
     "server-base"
     "server-inference"
     "server-build-tools"
-    "homelab-dev-host"
-    "homelab-ci-runner"
-    "homelab-fleet-backup"
   ];
 
   profiles = loadCategory ../catalog/profiles [

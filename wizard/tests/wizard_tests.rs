@@ -1,4 +1,4 @@
-use ournix::catalog::{Blueprint, CachePolicy, Catalog, DiskRoleSpec, Tier1ArtSpec, Tier1ThemeSpec};
+use ournix::catalog::{Blueprint, CachePolicy, Catalog, DiskRoleSpec, ModuleUnit, Tier1ArtSpec, Tier1ThemeSpec};
 use ournix::disk::{is_virtual_non_target_disk, resolve_disk_roles, BlockDevice};
 use ournix::generator::{render_flake_nix, write_generated_config, GenerateConfig};
 use ournix::hardware::{diff_quirks, match_hardware, DmiInfo, HardwareFacts, PciDevice};
@@ -53,15 +53,26 @@ fn test_catalog_validation_and_cache_policy() {
     };
     assert!(!cat.validate_blueprint(&conflict_bp).errors.is_empty());
 
-    // Requires rejection: homelab-ci-runner without homelab-dev-host
+    // Requires rejection: module requiring a missing dependency
+    let mut cat_with_dep = cat.clone();
+    cat_with_dep.modules.push(ModuleUnit {
+        id: "test-dependent-mod".into(),
+        name: "Test Dependent".into(),
+        description: "Synthetic module requiring server-inference".into(),
+        category: "server".into(),
+        platforms: vec!["x86_64-linux".into()],
+        cache_policy: CachePolicy::NixosCache,
+        requires: vec!["core".into(), "server-inference".into()],
+        conflicts: vec![],
+    });
     let req_bp = Blueprint {
         profile: "headless-server".into(),
         art: Some("minimal-terminal".into()),
-        modules: vec!["homelab-ci-runner".into()],
+        modules: vec!["test-dependent-mod".into()],
         ..Default::default()
     };
-    let req_res = cat.validate_blueprint(&req_bp);
-    assert!(req_res.errors.iter().any(|e| e.contains("homelab-dev-host")));
+    let req_res = cat_with_dep.validate_blueprint(&req_bp);
+    assert!(req_res.errors.iter().any(|e| e.contains("server-inference")));
 }
 
 #[test]
