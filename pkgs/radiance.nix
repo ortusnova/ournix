@@ -12,7 +12,7 @@
 
 stdenv.mkDerivation {
   pname = "radiance";
-  version = "2.6.0";
+  version = radianceSrc.shortRev or "dev";
 
   src = radianceSrc;
 
@@ -39,6 +39,7 @@ stdenv.mkDerivation {
 
   cmakeFlags = [
     "-DCMAKE_BUILD_TYPE=Release"
+    "-DRAD_BUILD_TESTS=OFF"
     "-DRAD_WITH_HIP=ON"
     "-DRAD_WITH_FFMPEG=ON"
     "-DRAD_GPU_TARGETS=${gpuTargets}"
@@ -53,7 +54,7 @@ stdenv.mkDerivation {
   '';
 
   postFixup = ''
-    for bin in "$out"/bin/radiance "$out"/share/radiance/kernels/*.so; do
+    for bin in "$out"/bin/* "$out"/share/radiance/kernels/*.so "$out"/share/radiance/architectures/*.so "$out"/share/radiance/quantizers/*.so; do
       if [ -f "$bin" ] && file "$bin" | grep -q ELF; then
         if ldd "$bin" 2>/dev/null | grep -q "not found"; then
           echo "Error: missing shared library in $bin" >&2

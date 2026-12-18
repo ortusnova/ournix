@@ -14,17 +14,25 @@
     category = "ai";
   };
 
-  nixosModule = { self, pkgs, ... }:
+  nixosModule = { self, config, lib, pkgs, ... }:
     let
-      radiancePkg = self.packages.${pkgs.stdenv.hostPlatform.system}.radiance;
+      cfg = config.services.radiance.package;
     in
     {
-      environment.systemPackages = [
-        radiancePkg
-      ];
+      options.services.radiance.package = lib.mkOption {
+        type = lib.types.package;
+        default = self.packages.${pkgs.stdenv.hostPlatform.system}.radiance;
+        description = "Radiance inference server package to install at /opt/radiance and on PATH.";
+      };
 
-      systemd.tmpfiles.rules = [
-        "L+ /opt/radiance - - - - ${radiancePkg}"
-      ];
+      config = {
+        environment.systemPackages = [
+          cfg
+        ];
+
+        systemd.tmpfiles.rules = [
+          "L+ /opt/radiance - - - - ${cfg}"
+        ];
+      };
     };
 }
