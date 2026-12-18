@@ -1,9 +1,12 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, nixpkgs, ... }:
 
 {
   system.stateVersion = "26.11";
 
   nixpkgs.config.allowUnfree = true;
+
+  nix.registry.nixpkgs.flake = nixpkgs;
+  nix.nixPath = [ "nixpkgs=${nixpkgs}" ];
 
   nix.settings = {
     experimental-features = [ "nix-command" "flakes" ];
