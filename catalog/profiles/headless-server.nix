@@ -9,7 +9,7 @@
     tags = [ "server" "headless" "ssh" "postgres" "podman" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];
-    conflicts = [ "workstation-dev" ];
+    conflicts = [ "workstation-dev" "llm-inference-amd-radiance" ];
     cachePolicy = "nixos-cache";
     modules = [
       "core"

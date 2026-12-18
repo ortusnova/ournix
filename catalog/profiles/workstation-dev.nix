@@ -9,7 +9,7 @@
     tags = [ "workstation" "desktop" "dev" "containers" ];
     platforms = [ "x86_64-linux" "aarch64-linux" ];
     requires = [ ];
-    conflicts = [ "headless-server" "llm-inference" ];
+    conflicts = [ "headless-server" "llm-inference" "llm-inference-amd-radiance" ];
     cachePolicy = "nixos-cache";
     modules = [
       "core"

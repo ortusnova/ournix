@@ -448,3 +448,65 @@ fn test_composable_wm_shell_theme_layering() {
     assert!(flake_nix.contains("builtins.fromJSON (builtins.readFile ./tier1-theme.json)"));
     assert!(tmp.path().join("tier1-theme.json").is_file());
 }
+
+#[test]
+fn test_amd_rocm_10_1_and_radiance_profile() {
+    let cat = load_test_catalog();
+
+    // 1. Valid llm-inference-amd-radiance + amd-rocm-10-1 on asrock-x870-taichi
+    let valid_bp = Blueprint {
+        platform: "x86_64-systemd-boot".into(),
+        machine: Some("asrock-x870-taichi".into()),
+        compute: vec!["amd-vulkan".into(), "amd-rocm-10-1".into()],
+        profile: "llm-inference-amd-radiance".into(),
+        art: Some("minimal-terminal".into()),
+        disk_layout: "taichi-dualboot".into(),
+        ..Default::default()
+    };
+    let valid_res = cat.validate_blueprint(&valid_bp);
+    assert!(valid_res.errors.is_empty(), "unexpected errors: {:?}", valid_res.errors);
+    assert_eq!(valid_res.cache_policy, CachePolicy::HomelabCache);
+    assert!(valid_res.effective_modules.contains(&"radiance-inference".to_string()));
+
+    // 2. Missing amd-rocm-10-1 rejected when selecting llm-inference-amd-radiance
+    let missing_rocm10 = Blueprint {
+        compute: vec!["amd-vulkan".into()],
+        ..valid_bp.clone()
+    };
+    let missing_res = cat.validate_blueprint(&missing_rocm10);
+    assert!(
+        missing_res.errors.iter().any(|e| e.contains("amd-rocm-10-1")),
+        "expected missing amd-rocm-10-1 error, got: {:?}",
+        missing_res.errors
+    );
+
+    // 3. Conflict between amd-rocm and amd-rocm-10-1 rejected
+    let conflict_rocm = Blueprint {
+        compute: vec!["amd-rocm".into(), "amd-rocm-10-1".into()],
+        ..valid_bp.clone()
+    };
+    let conflict_res = cat.validate_blueprint(&conflict_rocm);
+    assert!(
+        !conflict_res.errors.is_empty(),
+        "expected amd-rocm vs amd-rocm-10-1 conflict error"
+    );
+
+    // 4. asrock-x870-taichi hardware matching recommends amd-rocm-10-1
+    let taichi = HardwareFacts {
+        dmi: DmiInfo {
+            sys_vendor: "ASRock".into(),
+            product_name: "X870 Taichi Creator".into(),
+            board_name: "X870 Taichi Creator".into(),
+            chassis_type: 3,
+        },
+        cpu_model: "AMD Ryzen 9 9950X3D 16-Core Processor".into(),
+        pci_devices: vec![
+            PciDevice { slot: "03:00.0".into(), vendor: "1002".into(), device: "7551".into(), class_hex: "030000".into() },
+        ],
+        usb_ids: vec![],
+        ..Default::default()
+    };
+    let matched = match_hardware(&cat, &taichi);
+    assert_eq!(matched.machine.as_deref(), Some("asrock-x870-taichi"));
+    assert!(matched.suggested_compute.contains(&"amd-rocm-10-1".to_string()));
+}

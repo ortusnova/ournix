@@ -21,7 +21,7 @@
       };
     };
     quirks = [ "amd-x3d" ];
-    recommendedCompute = [ "amd-vulkan" "amd-rocm" ];
+    recommendedCompute = [ "amd-vulkan" "amd-rocm-10-1" ];
     defaultDiskRoles = [
       { name = "root"; descriptor = "2TB NVMe SSD"; }
     ];

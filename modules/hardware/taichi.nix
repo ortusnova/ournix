@@ -2,30 +2,6 @@
 
 let
   cfg = config.hardware.taichi;
-
-  rocmEnv = pkgs.symlinkJoin {
-    name = "taichi-rocm-env";
-    paths = with pkgs.rocmPackages; [
-      clr
-      hipblas
-      hipblaslt
-      hipcub
-      hipsparselt
-      rocblas
-      rocsolver
-      rocsparse
-      rocwmma
-      rocm-smi
-      rocminfo
-      amdsmi
-      rocm-comgr
-      rocm-device-libs
-      rocr-debug-agent
-      rocprofiler-register
-      llvm.clang
-      llvm.lld
-    ];
-  };
 in
 {
   imports = [
@@ -84,18 +60,12 @@ in
       enable = true;
       enable32Bit = true;
       extraPackages = with pkgs; [
-        rocmPackages.clr.icd
         mesa
         vulkan-loader
       ];
     };
 
-    systemd.tmpfiles.rules = [
-      "L+ /opt/rocm - - - - ${rocmEnv}"
-    ];
-
     environment.variables = {
-      ROCM_PATH = "/opt/rocm";
       MESA_VK_DEVICE_SELECT = "1002:7551!";
     };
 

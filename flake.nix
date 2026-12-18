@@ -288,6 +288,23 @@
               palette.bg = "not-a-hex-color";
             }).meta.id
           );
+
+          rocmConflictTest = builtins.tryEval (
+            (ournixLib.mkSystem {
+              hostname = "rocm-conflict-test";
+              platform = "x86_64-systemd-boot";
+              compute = [ "amd-rocm" "amd-rocm-10-1" ];
+            }).config.system.build.toplevel.drvPath
+          );
+
+          radianceRequiresRocm10Test = builtins.tryEval (
+            (ournixLib.mkSystem {
+              hostname = "radiance-missing-rocm10";
+              platform = "x86_64-systemd-boot";
+              profile = "llm-inference-amd-radiance";
+              compute = [ "amd-vulkan" ];
+            }).config.system.build.toplevel.drvPath
+          );
         in
         {
           catalog-check = pkgs.runCommand "ournix-catalog-check" { } ''
@@ -300,6 +317,8 @@
             ${if !wmShellIncompatibleTest.success then "" else "echo 'Expected incompatible WM+shell test to fail' && exit 1"}
             ${if tier1ThemeValid.meta.id == "test-theme" then "" else "echo 'Tier1 valid theme failed' && exit 1"}
             ${if !tier1ThemeInvalidTest.success then "" else "echo 'Expected invalid tier1 theme to fail' && exit 1"}
+            ${if !rocmConflictTest.success then "" else "echo 'Expected amd-rocm + amd-rocm-10-1 conflict test to fail' && exit 1"}
+            ${if !radianceRequiresRocm10Test.success then "" else "echo 'Expected llm-inference-amd-radiance without amd-rocm-10-1 to fail' && exit 1"}
             touch $out
           '';
         }
@@ -308,6 +327,17 @@
             (builtins.unsafeDiscardStringContext self.nixosConfigurations.p1-vm.config.system.build.toplevel.drvPath);
           eval-e2e-vm = pkgs.writeText "eval-e2e-vm"
             (builtins.unsafeDiscardStringContext self.nixosConfigurations.ournix-e2e-vm.config.system.build.toplevel.drvPath);
+          eval-llm-inference-amd-radiance = pkgs.writeText "eval-llm-inference-amd-radiance"
+            (builtins.unsafeDiscardStringContext (ournixLib.mkSystem {
+              hostname = "radiance-test";
+              platform = "x86_64-systemd-boot";
+              machine = "asrock-x870-taichi";
+              compute = [ "amd-vulkan" "amd-rocm-10-1" ];
+              profile = "llm-inference-amd-radiance";
+              diskLayout = "taichi-dualboot";
+              diskDevices = { root = "/dev/vda"; };
+              users.brian = { };
+            }).config.system.build.toplevel.drvPath);
           eval-remix-plasma-nord = pkgs.writeText "eval-remix-plasma-nord"
             (builtins.unsafeDiscardStringContext (ournixLib.mkSystem {
               hostname = "remix-plasma-nord";

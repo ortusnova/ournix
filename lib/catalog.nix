@@ -43,6 +43,7 @@ let
   compute = loadCategory ../catalog/compute [
     "amd-vulkan"
     "amd-rocm"
+    "amd-rocm-10-1"
     "apple-asahi-vulkan"
     "intel-vulkan"
     "nvidia-vulkan"
@@ -58,6 +59,7 @@ let
     "recovery-tools"
     "server-base"
     "server-inference"
+    "radiance-inference"
     "server-build-tools"
   ];
 
@@ -65,6 +67,7 @@ let
     "workstation-dev"
     "headless-server"
     "llm-inference"
+    "llm-inference-amd-radiance"
   ];
 
   wms = loadCategory ../catalog/wms [

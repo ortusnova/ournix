@@ -1,8 +1,6 @@
-{ self, lib, pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
-  radiancePkg = self.packages.${pkgs.stdenv.hostPlatform.system}.radiance;
-
   mkRocmWrapper =
     binName:
     pkgs.writeShellScriptBin "${binName}-rocm" ''
@@ -33,7 +31,6 @@ in
 {
   environment.systemPackages =
     [
-      radiancePkg
       vllmSetup
     ]
     ++ (with pkgs; [
@@ -60,7 +57,6 @@ in
   systemd.tmpfiles.rules = [
     "L+ /opt/llama.cpp-vulkan - - - - ${pkgs.llama-cpp-vulkan}"
     "L+ /opt/llama.cpp-rocm - - - - ${pkgs.llama-cpp-rocm}"
-    "L+ /opt/radiance - - - - ${radiancePkg}"
   ];
 
   # Allow unpatched wheels, uv managed Pythons, smolvm, and ~/opt binaries in /home
@@ -90,10 +86,6 @@ in
       vulkan-loader
       ffmpeg
       openmpi
-      rocmPackages.clr
-      rocmPackages.rocm-runtime
-      rocmPackages.rocm-comgr
-      rocmPackages.rocprofiler-register
     ];
   };
 }
