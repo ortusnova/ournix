@@ -115,16 +115,16 @@
     "radiance": {
       "flake": false,
       "locked": {
-        "lastModified": 1796496743,
-        "narHash": "sha256-jsAO4JVKbJXaJmWdQi/EFIG1ZFJ7ylwzF9NhtQlCfeo=",
+        "lastModified": 1797439321,
+        "narHash": "sha256-uQNVrr6s1XsGuLx3ZbGCosD1MQHF11Cn+5QlarCI/Z8=",
         "ref": "refs/heads/main",
-        "rev": "9daa52a91e309dd98982d2e9cb3209eae2bbc734",
-        "revCount": 1325,
+        "rev": "fb0b4a3cfdf4f810592f1bdb3d02dd1f10fa8949",
+        "revCount": 1330,
         "type": "git",
         "url": "https://codeberg.org/StillDeadcode/radiance.git"
       },
       "original": {
-        "rev": "9daa52a91e309dd98982d2e9cb3209eae2bbc734",
+        "rev": "fb0b4a3cfdf4f810592f1bdb3d02dd1f10fa8949",
         "type": "git",
         "url": "https://codeberg.org/StillDeadcode/radiance.git"
       }

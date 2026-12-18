@@ -31,7 +31,7 @@
     };
 
     radiance = {
-      url = "git+https://codeberg.org/StillDeadcode/radiance.git?rev=9daa52a91e309dd98982d2e9cb3209eae2bbc734";
+      url = "git+https://codeberg.org/StillDeadcode/radiance.git?rev=fb0b4a3cfdf4f810592f1bdb3d02dd1f10fa8949";
       flake = false;
     };
   };
