@@ -210,8 +210,10 @@
         }
         // nixpkgs.lib.optionalAttrs isX86 {
           iso = self.nixosConfigurations.p1-iso.config.system.build.isoImage;
+          rocm-10-1 = pkgs.callPackage ./pkgs/rocm-10.1.nix { };
           radiance = pkgs.callPackage ./pkgs/radiance.nix {
             radianceSrc = radiance;
+            rocm = self.packages.${system}.rocm-10-1;
           };
           smolvm = pkgs.callPackage ./pkgs/smolvm.nix { };
         }
