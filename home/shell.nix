@@ -91,4 +91,10 @@ in
     enable = true;
     lfs.enable = true;
   };
+
+  home.sessionPath = [
+    "$HOME/.local/bin"
+    "$HOME/go/bin"
+    "$HOME/.cargo/bin"
+  ];
 }
