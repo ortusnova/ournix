@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ournix Installer v2 — Live QEMU Captures</title>
+<style>
+  body {
+    margin: 0;
+    background: #0c0e13;
+    color: #f1f5f9;
+    font-family: "DejaVu Sans", system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 22px 64px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+  .sub { margin: 0 0 22px; color: #94a3b8; font-size: 13.5px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(540px, 1fr)); gap: 18px; }
+  .card {
+    background: #161a23;
+    border: 1px solid #262e3d;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 10px 14px;
+    border-bottom: 1px solid #262e3d;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title { font-weight: 600; font-size: 13.5px; }
+  .card-file { font-family: "DejaVu Sans Mono", monospace; font-size: 11px; color: #94a3b8; }
+  .card img { display: block; width: 100%; height: auto; background: #090b0f; cursor: zoom-in; }
+  .card-desc { padding: 10px 14px; font-size: 12.5px; color: #94a3b8; }
+  .lightbox {
+    display: none; position: fixed; inset: 0; z-index: 100000;
+    background: rgba(6, 8, 12, 0.92); align-items: center; justify-content: center; padding: 24px;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 10px; border: 1px solid #38bdf8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ournix Installer v2 — Live QEMU Captures</h1>
+  <p class="sub">Unified cyan selection, keyboard-only focus ring, Online Official NixOS vs Offline USB source, Hardware without bootloader duplication, and Step 4 Visual Disk Space Bar + pick_list dropdowns.</p>
+  <div class="grid">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Step 1 — Source &amp; Cache</span>
+          <span class="card-file">gui-v2-step1-welcome.png</span>
+        </div>
+        <img src="/gui-v2-step1-welcome.png" alt="Step 1 — Source &amp; Cache" loading="lazy" />
+        <div class="card-desc">No orange focus border on startup; clean Online Official NixOS Cache vs Offline USB Store Only; zero homelab-cache.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Step 2 — Hardware &amp; Quirks</span>
+          <span class="card-file">gui-v2-step2-hardware.png</span>
+        </div>
+        <img src="/gui-v2-step2-hardware.png" alt="Step 2 — Hardware &amp; Quirks" loading="lazy" />
+        <div class="card-desc">Auto-detected architecture, firmware, DMI, CPU, matched quirks, and GPU compute stacks — zero bootloader duplication.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Step 4 — Disks &amp; Bootloader</span>
+          <span class="card-file">gui-v2-step4-disks.png</span>
+        </div>
+        <img src="/gui-v2-step4-disks.png" alt="Step 4 — Disks &amp; Bootloader" loading="lazy" />
+        <div class="card-desc">Bootloader dropdown + requirements banner + proportional Visual Disk Bar + standard pick_list dropdowns across every column.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Step 4 — Starting Layout Preset Dropdown</span>
+          <span class="card-file">gui-v2-step4-dropdown-open.png</span>
+        </div>
+        <img src="/gui-v2-step4-dropdown-open.png" alt="Step 4 — Starting Layout Preset Dropdown" loading="lazy" />
+        <div class="card-desc">Real dropdown menu (no cycling buttons) with Btrfs + Subvolumes, Btrfs + Swap, Btrfs + Separate XFS /home, Simple ext4, and Blank Custom.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Step 4 — 3-Partition Layout (1G /boot + 100G / + /home XFS)</span>
+          <span class="card-file">gui-v2-step4-3parts.png</span>
+        </div>
+        <img src="/gui-v2-step4-3parts.png" alt="Step 4 — 3-Partition Layout (1G /boot + 100G / + /home XFS)" loading="lazy" />
+        <div class="card-desc">Proportional gold /boot, cyan /, and indigo /home segments with exact GiB readouts and live validation.</div>
+      </div></div>
+</div>
+
+<div class="lightbox" id="lb" onclick="this.classList.remove('open')"><img id="lb-img" alt="" /></div>
+<script>
+  document.querySelectorAll('.card img').forEach(img => {
+    img.addEventListener('click', () => {
+      document.getElementById('lb-img').src = img.src;
+      document.getElementById('lb').classList.add('open');
+    });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') document.getElementById('lb').classList.remove('open');
+  });
+</script>
+
+</body>
+</html>
