@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ournix Quickshell — Layout 05 Iteration</title>
+<style>
+  :root {
+    --page-bg: #0c0e13;
+    --page-card: #161a23;
+    --page-border: #262e3d;
+    --page-text: #f1f5f9;
+    --page-muted: #94a3b8;
+    --font-ui: "DejaVu Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "DejaVu Sans Mono", ui-monospace, monospace;
+
+    /* Layout 05 exact color theme */
+    --bar-h: 40px;
+    --bar-bg: rgba(19, 22, 29, 0.94);
+    --bar-border: rgba(148, 163, 184, 0.20);
+    --bar-fg: #f1f5f9;
+    --bar-muted: #94a3b8;
+    --bar-hover: rgba(255, 255, 255, 0.09);
+    --task-bg: rgba(255, 255, 255, 0.05);
+    --task-active: rgba(255, 255, 255, 0.13);
+    --pop-bg: rgba(20, 24, 32, 0.97);
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.16);
+    --accent-border: rgba(56, 189, 248, 0.42);
+    --green: #34d399;
+    --amber: #f59e0b;
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.16);
+
+    --w-bg: #171a22;
+    --w-head: #202430;
+    --w-side: #12151c;
+    --w-card: #1e222e;
+    --w-border: rgba(148, 163, 184, 0.20);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page-bg);
+    color: var(--page-text);
+    font-family: var(--font-ui);
+    line-height: 1.45;
+  }
+
+  .wrap {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 24px 22px 60px;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--page-border);
+    margin-bottom: 18px;
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -0.02em; }
+  .sub { margin: 0; font-size: 13.5px; color: var(--page-muted); }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ctl-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--page-muted);
+  }
+  .ctl-btn {
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--page-border);
+    background: var(--page-card);
+    color: var(--page-muted);
+  }
+  .ctl-btn.active {
+    color: var(--page-text);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  /* 16:9 Live Desktop Stage */
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 560px;
+    border-radius: 15px;
+    overflow: hidden;
+    border: 1px solid var(--page-border);
+    background:
+      radial-gradient(circle at 80% 70%, rgba(56, 189, 248, 0.15), transparent 48%),
+      radial-gradient(circle at 18% 28%, rgba(56, 189, 248, 0.08), transparent 42%),
+      linear-gradient(135deg, #111318, #191d26 55%, #1f2532);
+    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.56);
+    user-select: none;
+  }
+
+  .stage-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px);
+    background-size: 46px 46px;
+    pointer-events: none;
+  }
+
+  /* Top Quickshell Panel (Layout 05 refined) */
+  .top-bar {
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: var(--bar-h);
+    background: var(--bar-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--bar-border);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    gap: 8px;
+    z-index: 40;
+  }
+
+  .bar-btn {
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--bar-fg);
+    border-radius: 7px;
+    height: 30px;
+    min-width: 30px;
+    padding: 0 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .bar-btn:hover { background: var(--bar-hover); }
+  .bar-btn.open {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+  }
+  .bar-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  .apps-btn {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    padding: 0 11px;
+    font-weight: 700;
+  }
+  .apps-btn:hover { background: rgba(56, 189, 248, 0.24); }
+
+  .bar-sep {
+    width: 1px;
+    height: 18px;
+    background: rgba(148, 163, 184, 0.20);
+    margin: 0 2px;
+    flex-shrink: 0;
+  }
+
+  /* Running Window Tabs */
+  .tasks {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    overflow: hidden;
+  }
+  .task-btn {
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: var(--task-bg);
+    color: var(--bar-muted);
+    border-radius: 7px;
+    height: 30px;
+    padding: 0 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-ui);
+    font-size: 12px;
+    position: relative;
+    transition: all 0.12s;
+  }
+  .task-btn:hover { background: var(--bar-hover); color: var(--bar-fg); }
+  .task-btn.running::after {
+    content: "";
+    position: absolute;
+    left: 11px; right: 11px; bottom: 2px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--bar-muted);
+  }
+  .task-btn.active {
+    background: var(--task-active);
+    border-color: rgba(148, 163, 184, 0.20);
+    color: var(--bar-fg);
+    font-weight: 600;
+  }
+  .task-btn.active::after { background: var(--accent); }
+  .task-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+  /* Borderless, backgroundless Systray + Clock + Restart + Shutdown */
+  .right-zone {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .tray-btn {
+    padding: 0 8px;
+    gap: 9px;
+  }
+
+  .clock-btn {
+    padding: 0 9px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .action-icon-btn {
+    width: 30px;
+    padding: 0;
+    color: var(--bar-muted);
+  }
+  .action-icon-btn:hover {
+    color: var(--bar-fg);
+    background: var(--bar-hover);
+  }
+  .action-icon-btn.restart:hover, .action-icon-btn.restart.open {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+  }
+  .action-icon-btn.shutdown:hover, .action-icon-btn.shutdown.open {
+    color: var(--danger);
+    background: var(--danger-soft);
+    border-color: rgba(248, 113, 113, 0.45);
+  }
+
+  /* Floating labwc Windows */
+  .win {
+    position: absolute;
+    border-radius: 11px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--w-bg);
+    border: 1px solid var(--w-border);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.50);
+    color: var(--bar-fg);
+    transition: opacity 0.14s, transform 0.14s, border-color 0.14s;
+  }
+  .win.focused { border: 1.5px solid var(--accent); z-index: 15; }
+  .win.minimized { opacity: 0; pointer-events: none; transform: translateY(-10px) scale(0.97); }
+  .win-head {
+    height: 34px;
+    padding: 0 11px;
+    background: var(--w-head);
+    border-bottom: 1px solid var(--w-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .win-head-left { display: flex; align-items: center; gap: 8px; }
+  .win-head-left svg { width: 15px; height: 15px; color: var(--accent); }
+  .win-ctls { display: flex; gap: 5px; }
+  .win-ctl {
+    width: 22px; height: 22px; border-radius: 6px; border: none;
+    background: rgba(255,255,255,0.07); color: var(--bar-muted);
+    cursor: pointer; display: grid; place-items: center; font-size: 12px;
+  }
+  .win-ctl:hover { background: rgba(255,255,255,0.16); color: #fff; }
+  .win-ctl.x:hover { background: #ef4444; color: #fff; }
+
+  #win-installer { top: 68px; left: 96px; width: 650px; height: 405px; z-index: 12; }
+  #win-terminal  { top: 118px; right: 48px; width: 390px; height: 270px; z-index: 10; }
+  #win-browser   { top: 76px; right: 86px; width: 500px; height: 340px; z-index: 11; }
+
+  .inst-grid { display: grid; grid-template-columns: 165px 1fr; flex: 1; min-height: 0; }
+  .inst-side {
+    padding: 12px; border-right: 1px solid var(--w-border);
+    background: var(--w-side); display: flex; flex-direction: column; gap: 4px; font-size: 11px;
+  }
+  .inst-step {
+    padding: 5px 8px; border-radius: 6px; color: var(--bar-muted);
+    display: flex; justify-content: space-between;
+  }
+  .inst-step.on { color: var(--bar-fg); background: var(--accent-soft); border: 1px solid var(--accent); }
+  .inst-main { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; }
+  .inst-box {
+    border: 1px solid var(--w-border); background: var(--w-card);
+    border-radius: 8px; padding: 10px 12px; font-size: 11px;
+  }
+  .part-line {
+    display: grid; grid-template-columns: 48px 42px 118px 56px 50px;
+    gap: 5px; margin-top: 6px; font-family: var(--font-mono); font-size: 10px;
+  }
+  .pchip { padding: 3px 6px; border-radius: 5px; border: 1px solid var(--w-border); background: var(--w-bg); }
+  .pchip.hi { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* Popovers anchored cleanly below the top bar */
+  .popover {
+    position: absolute;
+    top: calc(var(--bar-h) + 8px);
+    background: var(--pop-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--bar-border);
+    border-radius: 12px;
+    box-shadow: 0 20px 54px rgba(0, 0, 0, 0.65);
+    color: var(--bar-fg);
+    padding: 13px;
+    z-index: 60;
+    display: none;
+  }
+  .popover.open { display: block; animation: dropIn 0.12s ease-out; }
+  @keyframes dropIn {
+    from { opacity: 0; transform: translateY(-5px) scale(0.985); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  #pop-apps     { left: 10px; width: 280px; }
+  #pop-qs       { right: 76px; width: 320px; }
+  #pop-cal      { right: 76px; width: 264px; }
+  #pop-restart  { right: 42px; width: 245px; }
+  #pop-shutdown { right: 10px; width: 245px; }
+
+  .pop-title {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; font-family: var(--font-mono); text-transform: uppercase;
+    letter-spacing: 0.09em; color: var(--bar-muted); margin-bottom: 8px;
+  }
+  .pop-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 12.5px;
+    border: 1px solid transparent; transition: background 0.12s;
+  }
+  .pop-row:hover { background: var(--bar-hover); border-color: var(--bar-border); }
+  .pop-row.selected { background: var(--accent-soft); border-color: var(--accent); }
+  .pop-row-left { display: flex; align-items: center; gap: 9px; }
+  .pop-row-left svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--accent); }
+  .pop-sub { font-size: 10.5px; font-family: var(--font-mono); color: var(--bar-muted); }
+  .pop-div { height: 1px; background: var(--bar-border); margin: 9px 0; }
+
+  .slider-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+
+  .qs-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .qs-tile {
+    cursor: pointer;
+    padding: 9px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--bar-border);
+    background: var(--task-bg);
+    display: flex; align-items: center; gap: 9px;
+    transition: all 0.12s;
+  }
+  .qs-tile:hover { background: var(--bar-hover); }
+  .qs-tile.on { background: var(--accent-soft); border-color: var(--accent-border); }
+  .qs-tile svg { width: 17px; height: 17px; color: var(--accent); flex-shrink: 0; }
+
+  .cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
+    text-align: center; font-size: 11px; margin-top: 6px;
+  }
+  .cal-dow { color: var(--bar-muted); font-family: var(--font-mono); font-size: 10px; padding: 3px 0; }
+  .cal-day { padding: 5px 0; border-radius: 6px; }
+  .cal-day.today { background: var(--accent); color: #091018; font-weight: 700; }
+  .cal-day.dim { color: var(--bar-muted); opacity: 0.45; }
+
+  .confirm-actions {
+    display: flex; gap: 8px; margin-top: 10px;
+  }
+  .cbtn {
+    flex: 1; cursor: pointer; padding: 8px 10px; border-radius: 8px;
+    font-family: var(--font-ui); font-size: 12px; font-weight: 700;
+    border: 1px solid var(--bar-border); background: var(--task-bg); color: var(--bar-fg);
+  }
+  .cbtn:hover { background: var(--bar-hover); }
+  .cbtn.primary { background: var(--accent); border-color: var(--accent); color: #091018; }
+  .cbtn.danger { background: var(--danger); border-color: var(--danger); color: #091018; }
+
+  /* Close-up anatomy callout below stage */
+  .anatomy {
+    margin-top: 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 900px) { .anatomy { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--page-card);
+    border: 1px solid var(--page-border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .card h2 { margin: 0 0 8px; font-size: 15px; }
+  .card p, .card li { font-size: 13px; color: var(--page-muted); }
+  .card ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+  code {
+    font-family: var(--font-mono); font-size: 11.5px;
+    background: #10141c; padding: 2px 5px; border-radius: 4px; color: #bae6fd;
+  }
+
+  /* Toast notification when testing Restart/Shutdown buttons */
+  .toast {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(19, 22, 29, 0.96);
+    border: 1px solid var(--accent-border);
+    color: var(--bar-fg);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    z-index: 70;
+    display: none;
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <div class="eyebrow">Ournix Live USB · Layout 05 Iteration</div>
+      <h1>Top Bar + Unified Quick Settings (Refined)</h1>
+      <p class="sub">
+        Borderless, backgroundless systray icons &amp; clock, with dedicated <strong>Restart</strong> and <strong>Shutdown</strong> icon buttons directly to the right of the clock.
+      </p>
+    </div>
+    <div class="controls">
+      <span class="ctl-label">Bar height:</span>
+      <button class="ctl-btn" onclick="setBarHeight(36, this)">36px</button>
+      <button class="ctl-btn active" onclick="setBarHeight(40, this)">40px</button>
+      <button class="ctl-btn" onclick="setBarHeight(44, this)">44px</button>
+    </div>
+  </div>
+
+  <!-- Live Interactive Stage -->
+  <div class="stage" id="stage" onclick="closePopovers()">
+    <div class="stage-grid"></div>
+
+    <!-- Top Quickshell Bar -->
+    <div class="top-bar" onclick="event.stopPropagation()">
+      <button class="bar-btn apps-btn" id="btn-apps" onclick="togglePop('apps')">
+        <span id="ico-apps"></span><span>Apps</span>
+      </button>
+      <div class="bar-sep"></div>
+      <div class="tasks" id="tasks-zone"></div>
+
+      <!-- Right zone: borderless / backgroundless systray + clock + restart + shutdown -->
+      <div class="right-zone">
+        <button class="bar-btn tray-btn" id="btn-qs" title="Quick Settings (Wi-Fi, Audio, Brightness, Battery)" onclick="togglePop('qs')"></button>
+        <button class="bar-btn clock-btn" id="btn-cal" title="Date &amp; Calendar" onclick="togglePop('cal')">Sun 05:18</button>
+        <div class="bar-sep"></div>
+        <button class="bar-btn action-icon-btn restart" id="btn-restart" title="Restart / Reboot to UEFI" onclick="togglePop('restart')"></button>
+        <button class="bar-btn action-icon-btn shutdown" id="btn-shutdown" title="Shut Down" onclick="togglePop('shutdown')"></button>
+      </div>
+    </div>
+
+    <!-- Floating labwc Windows -->
+    <div class="win focused" id="win-installer" onclick="focusWin(event, 'installer')">
+      <div class="win-head">
+        <div class="win-head-left" id="title-installer"></div>
+        <div class="win-ctls">
+          <button class="win-ctl" onclick="minimizeWin(event, 'installer')">–</button>
+          <button class="win-ctl">□</button>
+          <button class="win-ctl x" onclick="minimizeWin(event, 'installer')">×</button>
+        </div>
+      </div>
+      <div class="inst-grid">
+        <div class="inst-side">
+          <div style="font-weight:700; color:var(--accent); letter-spacing:0.08em; margin-bottom:4px;">OURNIX</div>
+          <div class="inst-step"><span>1. Source</span><span>Alt+1</span></div>
+          <div class="inst-step"><span>2. Hardware</span><span>Alt+2</span></div>
+          <div class="inst-step"><span>3. Desktop</span><span>Alt+3</span></div>
+          <div class="inst-step on"><span>4. Partitioner</span><span>Alt+4</span></div>
+          <div class="inst-step"><span>5. Identity</span><span>Alt+5</span></div>
+          <div class="inst-step"><span>6. Review</span><span>Alt+6</span></div>
+          <div class="inst-step"><span>7. Install</span><span>Alt+7</span></div>
+        </div>
+        <div class="inst-main">
+          <div style="font-size:15px; font-weight:700;">Disk Partitioner &amp; Bootloader</div>
+          <div class="inst-box">
+            <div style="display:flex; justify-content:space-between; color:var(--accent); font-weight:700;">
+              <span>/dev/nvme0n1 · 1 TB NVMe</span>
+              <span style="font-family:var(--font-mono); font-size:10px;">GPT (UEFI) · + Add</span>
+            </div>
+            <div class="part-line">
+              <div class="pchip">ESP</div><div class="pchip">1G</div>
+              <div class="pchip hi">FAT32 (ESP)</div><div class="pchip">/boot</div><div class="pchip">Format</div>
+            </div>
+            <div class="part-line">
+              <div class="pchip">swap</div><div class="pchip">16G</div>
+              <div class="pchip hi">Swap</div><div class="pchip" style="opacity:.5">(n/a)</div><div class="pchip">Format</div>
+            </div>
+            <div class="part-line">
+              <div class="pchip">root</div><div class="pchip">100%</div>
+              <div class="pchip hi">Btrfs (Subvols)</div><div class="pchip">/</div><div class="pchip">Format</div>
+            </div>
+          </div>
+          <div class="inst-box" style="display:flex; justify-content:space-between;">
+            <span><strong>Bootloader:</strong> Limine (UEFI) @ /boot</span>
+            <span style="color:var(--green); font-family:var(--font-mono); font-size:10px;">✓ Valid</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="win" id="win-terminal" onclick="focusWin(event, 'terminal')">
+      <div class="win-head">
+        <div class="win-head-left" id="title-terminal"></div>
+        <div class="win-ctls">
+          <button class="win-ctl" onclick="minimizeWin(event, 'terminal')">–</button>
+          <button class="win-ctl">□</button>
+          <button class="win-ctl x" onclick="minimizeWin(event, 'terminal')">×</button>
+        </div>
+      </div>
+      <div style="flex:1; padding:12px 14px; background:#0d1016; color:#dbe4f0; font-family:var(--font-mono); font-size:11px; line-height:1.55;">
+        <span style="color:#38bdf8">nixos@ournix-iso</span>:<span style="color:#34d399">~</span>$ ournix scan<br/>
+        Arch: x86_64 · UEFI · amd64<br/>
+        Machine: thinkpad-p1-gen7<br/>
+        Auto quirks: wifi7, btusb, nvidia-rtd3<br/><br/>
+        <span style="color:#38bdf8">nixos@ournix-iso</span>:<span style="color:#34d399">~</span>$ _
+      </div>
+    </div>
+
+    <div class="win minimized" id="win-browser" onclick="focusWin(event, 'browser')">
+      <div class="win-head">
+        <div class="win-head-left" id="title-browser"></div>
+        <div class="win-ctls">
+          <button class="win-ctl" onclick="minimizeWin(event, 'browser')">–</button>
+          <button class="win-ctl">□</button>
+          <button class="win-ctl x" onclick="minimizeWin(event, 'browser')">×</button>
+        </div>
+      </div>
+      <div style="padding:7px 10px; border-bottom:1px solid var(--w-border); font-family:var(--font-mono); font-size:11px; display:flex; gap:8px; align-items:center;">
+        <span>← → ↻</span>
+        <span style="flex:1; padding:3px 8px; border-radius:6px; border:1px solid var(--w-border); background:var(--w-side);">https://ournix.lab/compose</span>
+        <span style="color:var(--green)">Qt6</span>
+      </div>
+      <div style="padding:16px; font-size:12px;">
+        <strong style="font-size:15px;">Ournix Blueprint Hub</strong>
+        <p style="color:var(--bar-muted); margin:6px 0 12px;">Falkon (Qt6 WebEngine) — zero KDE Frameworks, zero Firefox AI layer.</p>
+        <span style="font-family:var(--font-mono); padding:6px 12px; border-radius:7px; border:1px solid var(--accent); color:var(--accent); font-weight:700;">INSTALL CODE: OM4RCH</span>
+      </div>
+    </div>
+
+    <!-- Popovers -->
+    <div class="popover" id="pop-apps" onclick="event.stopPropagation()"></div>
+    <div class="popover" id="pop-qs" onclick="event.stopPropagation()"></div>
+    <div class="popover" id="pop-cal" onclick="event.stopPropagation()"></div>
+    <div class="popover" id="pop-restart" onclick="event.stopPropagation()"></div>
+    <div class="popover" id="pop-shutdown" onclick="event.stopPropagation()"></div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <!-- Quick design confirmation cards -->
+  <div class="anatomy">
+    <div class="card">
+      <h2>Top Bar Order (Left → Right)</h2>
+      <ul>
+        <li><strong>Left:</strong> <code>Apps</code> button (click or <code>Super</code> key) + subtle divider + clickable running-window tabs (<code>labwc</code> <code>wlr-foreign-toplevel</code>).</li>
+        <li><strong>Right (clean, borderless):</strong> Systray icons (Wi-Fi, dynamic Volume, Battery) → opens unified Quick Settings popover (with Wi-Fi SSID picker, Volume &amp; Brightness sliders, Power Profile).</li>
+        <li><strong>Clock (borderless):</strong> <code>Sun 05:18</code> → opens December calendar &amp; time popover.</li>
+        <li><strong>Divider + Power Actions:</strong> Dedicated <strong>Restart</strong> button (with safe Reboot / Reboot to UEFI confirmation popover) and <strong>Shutdown</strong> button (with safe Power Off confirmation popover).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Live USB Stack Summary</h2>
+      <ul>
+        <li><strong>Compositor:</strong> <code>labwc 0.20.2</code> (floating windows, min/max/close, Alt+Tab, Super → Apps)</li>
+        <li><strong>Shell:</strong> <code>quickshell 0.3.2</code> (pure Qt6/QML, ~250 lines declarative QML)</li>
+        <li><strong>Browser + Terminal:</strong> <code>kdePackages.falkon</code> (Qt6, zero KDE Frameworks, zero AI) + <code>foot</code></li>
+        <li><strong>Fonts:</strong> <code>dejavu_fonts</code> only (DejaVu Sans + DejaVu Sans Mono)</li>
+        <li><strong>Recovery Tooling:</strong> full <code>disko</code>, <code>gparted</code>, <code>parted</code>, <code>btrfs</code>/<code>ext4</code>/<code>xfs</code>/<code>vfat</code>, <code>lvm2</code>, <code>cryptsetup</code>, <code>smartmontools</code>, <code>nvme-cli</code>, <code>wdisplays</code>, <code>nmtui</code>, <code>openssh</code>, <code>git</code></li>
+        <li><strong>Compression:</strong> <code>zstd -Xcompression-level 15</code> (target ISO: ~1.5–1.8 GiB vs 5.09 GiB)</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  apps: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+  installer: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>`,
+  terminal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10l3 3-3 3m5 0h5"/></svg>`,
+  browser: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>`,
+  disk: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 12h4"/></svg>`,
+  display: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>`,
+  cpu: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg>`,
+  wifiOn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
+  wifiOff: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M8.53 16.11a6 6 0 016.95 0M5 12.55a11 11 0 015.17-2.39"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
+  volHigh: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M19 5a10 10 0 010 14"/></svg>`,
+  volLow: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 010 7"/></svg>`,
+  volMute: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`,
+  battery: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2"/><line x1="22" y1="10" x2="22" y2="14"/><rect x="4.5" y="9.5" width="11" height="5" rx="1" fill="currentColor" stroke="none"/></svg>`,
+  sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>`,
+  restart: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`,
+  power: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10"/><path d="M18.36 6.64a9 9 0 11-12.73 0"/></svg>`
+};
+
+const state = {
+  openPop: null,
+  wifiEnabled: true,
+  activeWifi: "Studio-5G",
+  showWifiList: false,
+  volume: 74,
+  muted: false,
+  brightness: 85,
+  powerProfile: "Balanced",
+  focusedWin: "installer",
+  windows: {
+    installer: { title: "Ournix System Installer", running: true, minimized: false, icon: "installer" },
+    terminal:  { title: "Terminal",                running: true, minimized: false, icon: "terminal" },
+    browser:   { title: "Falkon Browser",          running: false, minimized: true, icon: "browser" }
+  }
+};
+
+function volIcon() {
+  if (state.muted || state.volume === 0) return ICONS.volMute;
+  if (state.volume < 45) return ICONS.volLow;
+  return ICONS.volHigh;
+}
+
+function wifiIcon() {
+  return state.wifiEnabled ? ICONS.wifiOn : ICONS.wifiOff;
+}
+
+function setBarHeight(px, btn) {
+  document.documentElement.style.setProperty('--bar-h', px + 'px');
+  document.querySelectorAll('.ctl-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function render() {
+  // Static bar icons
+  document.getElementById('ico-apps').innerHTML = ICONS.apps;
+  document.getElementById('btn-qs').innerHTML = `${wifiIcon()}${volIcon()}${ICONS.battery}`;
+  document.getElementById('btn-restart').innerHTML = ICONS.restart;
+  document.getElementById('btn-shutdown').innerHTML = ICONS.power;
+
+  // Bar open states
+  ['apps','qs','cal','restart','shutdown'].forEach(k => {
+    document.getElementById('btn-' + k).classList.toggle('open', state.openPop === k);
+  });
+
+  // Running window tasks
+  document.getElementById('tasks-zone').innerHTML = Object.entries(state.windows).map(([id, w]) => `
+    <button class="task-btn ${w.running ? 'running' : ''} ${state.focusedWin === id && !w.minimized ? 'active' : ''}" onclick="toggleWin(event, '${id}')">
+      ${ICONS[w.icon]}<span>${w.title}</span>
+    </button>
+  `).join('');
+
+  // Windows sync
+  Object.entries(state.windows).forEach(([id, w]) => {
+    const el = document.getElementById('win-' + id);
+    el.classList.toggle('minimized', w.minimized);
+    el.classList.toggle('focused', state.focusedWin === id && !w.minimized);
+  });
+
+  // Popover 1: Apps
+  document.getElementById('pop-apps').innerHTML = `
+    <div class="pop-title"><span>Ournix Applications</span><span>Super</span></div>
+    <div class="pop-row" onclick="openApp('installer')">
+      <div class="pop-row-left">${ICONS.installer}<span>Install Ournix</span></div>
+      <span class="pop-sub">ournix-gui</span>
+    </div>
+    <div class="pop-row" onclick="openApp('browser')">
+      <div class="pop-row-left">${ICONS.browser}<span>Falkon Browser</span></div>
+      <span class="pop-sub">Qt6 Web</span>
+    </div>
+    <div class="pop-row" onclick="openApp('terminal')">
+      <div class="pop-row-left">${ICONS.terminal}<span>Terminal</span></div>
+      <span class="pop-sub">foot</span>
+    </div>
+    <div class="pop-div"></div>
+    <div class="pop-title"><span>Recovery &amp; System Tools</span></div>
+    <div class="pop-row" onclick="openApp('terminal')">
+      <div class="pop-row-left">${ICONS.disk}<span>GParted Partitioner</span></div>
+      <span class="pop-sub">gparted</span>
+    </div>
+    <div class="pop-row" onclick="openApp('terminal')">
+      <div class="pop-row-left">${ICONS.cpu}<span>Hardware Scan</span></div>
+      <span class="pop-sub">ournix scan</span>
+    </div>
+    <div class="pop-row" onclick="openApp('terminal')">
+      <div class="pop-row-left">${ICONS.display}<span>Display Settings</span></div>
+      <span class="pop-sub">wdisplays</span>
+    </div>
+  `;
+
+  // Popover 2: Unified Quick Settings
+  const ssids = ["Studio-5G", "Homelab-Lab", "CoffeeShop-WiFi"];
+  document.getElementById('pop-qs').innerHTML = `
+    <div class="pop-title"><span>Quick Settings</span><span>Ournix Live</span></div>
+    <div class="qs-tiles">
+      <div class="qs-tile ${state.wifiEnabled ? 'on' : ''}" onclick="state.showWifiList=!state.showWifiList; render();">
+        ${wifiIcon()}
+        <div>
+          <div style="font-size:12px;font-weight:700;">Wi-Fi</div>
+          <div class="pop-sub">${state.wifiEnabled ? state.activeWifi : 'Disabled'}</div>
+        </div>
+      </div>
+      <div class="qs-tile on" onclick="state.powerProfile = state.powerProfile==='Balanced'?'Performance':state.powerProfile==='Performance'?'Power Saver':'Balanced'; render();">
+        ${ICONS.battery}
+        <div>
+          <div style="font-size:12px;font-weight:700;">Battery 96%</div>
+          <div class="pop-sub">${state.powerProfile}</div>
+        </div>
+      </div>
+    </div>
+
+    ${state.showWifiList ? `
+      <div class="pop-div"></div>
+      <div class="pop-title">
+        <span>Wi-Fi Networks</span>
+        <span style="cursor:pointer;color:var(--accent);" onclick="state.wifiEnabled=!state.wifiEnabled; render();">${state.wifiEnabled ? 'Turn Off' : 'Turn On'}</span>
+      </div>
+      ${state.wifiEnabled ? ssids.map(s => `
+        <div class="pop-row ${state.activeWifi === s ? 'selected' : ''}" onclick="state.activeWifi='${s}'; render();">
+          <div class="pop-row-left">${ICONS.wifiOn}<span>${s}</span></div>
+          <span class="pop-sub">${state.activeWifi === s ? 'Connected' : 'WPA3'}</span>
+        </div>`).join('') : `<div style="font-size:12px;color:var(--bar-muted);padding:4px;">Wi-Fi off.</div>`}
+    ` : ''}
+
+    <div class="pop-div"></div>
+    <div class="pop-title"><span>Volume</span><span>${state.muted ? 'Muted' : state.volume + '%'}</span></div>
+    <div class="slider-row">
+      <button class="bar-btn" style="padding:0 5px;" onclick="state.muted=!state.muted; render();">${volIcon()}</button>
+      <input type="range" min="0" max="100" value="${state.muted ? 0 : state.volume}" oninput="state.muted=false; state.volume=Number(this.value); render();" />
+    </div>
+
+    <div class="pop-title" style="margin-top:8px;"><span>Brightness</span><span>${state.brightness}%</span></div>
+    <div class="slider-row">
+      <span style="display:inline-flex;padding:0 5px;color:var(--bar-muted);">${ICONS.sun}</span>
+      <input type="range" min="15" max="100" value="${state.brightness}" oninput="state.brightness=Number(this.value); render();" />
+    </div>
+  `;
+
+  // Popover 3: Calendar
+  let days = '';
+  ['Su','Mo','Tu','We','Th','Fr','Sa'].forEach(d => days += `<div class="cal-dow">${d}</div>`);
+  [29,30].forEach(d => days += `<div class="cal-day dim">${d}</div>`);
+  for (let d = 1; d <= 31; d++) days += `<div class="cal-day ${d === 27 ? 'today' : ''}">${d}</div>`;
+  document.getElementById('pop-cal').innerHTML = `
+    <div class="pop-title"><span>December 2026</span><span>UTC-7</span></div>
+    <div style="font-size:17px;font-weight:700;margin-bottom:4px;">Sunday, Dec 27 · 05:18</div>
+    <div class="cal-grid">${days}</div>
+  `;
+
+  // Popover 4: Restart Confirmation
+  document.getElementById('pop-restart').innerHTML = `
+    <div class="pop-title"><span>Restart System</span></div>
+    <div style="font-size:12.5px;color:var(--bar-muted);">Choose how to restart this machine:</div>
+    <div class="confirm-actions">
+      <button class="cbtn primary" onclick="closePopovers(); showToast('systemctl reboot')">Restart</button>
+      <button class="cbtn" onclick="closePopovers(); showToast('systemctl reboot --firmware-setup')">UEFI BIOS</button>
+    </div>
+  `;
+
+  // Popover 5: Shutdown Confirmation
+  document.getElementById('pop-shutdown').innerHTML = `
+    <div class="pop-title"><span>Shut Down System</span></div>
+    <div style="font-size:12.5px;color:var(--bar-muted);">Power off this live session safely?</div>
+    <div class="confirm-actions">
+      <button class="cbtn" onclick="closePopovers()">Cancel</button>
+      <button class="cbtn danger" onclick="closePopovers(); showToast('systemctl poweroff')">Shut Down</button>
+    </div>
+  `;
+
+  // Popover open visibility
+  ['apps','qs','cal','restart','shutdown'].forEach(k => {
+    document.getElementById('pop-' + k).classList.toggle('open', state.openPop === k);
+  });
+}
+
+function togglePop(id) {
+  state.openPop = (state.openPop === id) ? null : id;
+  render();
+}
+function closePopovers() {
+  if (state.openPop !== null) {
+    state.openPop = null;
+    render();
+  }
+}
+function focusWin(e, id) {
+  e.stopPropagation();
+  state.windows[id].running = true;
+  state.windows[id].minimized = false;
+  state.focusedWin = id;
+  state.openPop = null;
+  render();
+}
+function openApp(id) {
+  state.windows[id].running = true;
+  state.windows[id].minimized = false;
+  state.focusedWin = id;
+  state.openPop = null;
+  render();
+}
+function minimizeWin(e, id) {
+  e.stopPropagation();
+  state.windows[id].minimized = true;
+  if (state.focusedWin === id) state.focusedWin = null;
+  render();
+}
+function toggleWin(e, id) {
+  e.stopPropagation();
+  const w = state.windows[id];
+  if (!w.running || w.minimized || state.focusedWin !== id) {
+    w.running = true; w.minimized = false; state.focusedWin = id;
+  } else {
+    w.minimized = true; state.focusedWin = null;
+  }
+  state.openPop = null;
+  render();
+}
+
+document.getElementById('title-installer').innerHTML = `${ICONS.installer}<span>Ournix System Installer</span>`;
+document.getElementById('title-terminal').innerHTML  = `${ICONS.terminal}<span>Terminal — nixos@ournix-iso</span>`;
+document.getElementById('title-browser').innerHTML   = `${ICONS.browser}<span>Falkon — Ournix Blueprint Hub</span>`;
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePopovers();
+});
+
+render();
+</script>
+</body>
+</html>

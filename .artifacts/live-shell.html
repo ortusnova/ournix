@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Quickshell Layout 05 + labwc — Live QEMU Captures</title>
+<style>
+  body {
+    margin: 0;
+    background: #0c0e13;
+    color: #f1f5f9;
+    font-family: "DejaVu Sans", system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 22px 64px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+  .sub { margin: 0 0 22px; color: #94a3b8; font-size: 13.5px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(540px, 1fr)); gap: 18px; }
+  .card {
+    background: #161a23;
+    border: 1px solid #262e3d;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 10px 14px;
+    border-bottom: 1px solid #262e3d;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title { font-weight: 600; font-size: 13.5px; }
+  .card-file { font-family: "DejaVu Sans Mono", monospace; font-size: 11px; color: #94a3b8; }
+  .card img { display: block; width: 100%; height: auto; background: #090b0f; cursor: zoom-in; }
+  .card-desc { padding: 10px 14px; font-size: 12.5px; color: #94a3b8; }
+  .lightbox {
+    display: none; position: fixed; inset: 0; z-index: 100000;
+    background: rgba(6, 8, 12, 0.92); align-items: center; justify-content: center; padding: 24px;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 10px; border: 1px solid #38bdf8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Quickshell Layout 05 + labwc — Live QEMU Captures</h1>
+  <p class="sub">Real UEFI QEMU/KVM captures of the 2.15 GiB pure-Qt6 Live USB running Quickshell 0.3.2, labwc 0.20.2, KDE-decoupled Falkon, and DejaVu Sans/Mono.</p>
+  <div class="grid">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Boot Desktop &amp; Top Bar</span>
+          <span class="card-file">live-qs-boot.png</span>
+        </div>
+        <img src="/live-qs-boot.png" alt="Boot Desktop &amp; Top Bar" loading="lazy" />
+        <div class="card-desc">Dark slate cyan-glow wallpaper, 40px top bar with Apps, running window tab, borderless systray &amp; clock, Restart + Shutdown icons.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Apps Menu Popover</span>
+          <span class="card-file">live-qs-apps.png</span>
+        </div>
+        <img src="/live-qs-apps.png" alt="Apps Menu Popover" loading="lazy" />
+        <div class="card-desc">Launcher for Ournix System Installer, Falkon Browser, Terminal (foot), GParted, Displays, Network Manager, and Hardware Scan.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Unified Quick Settings</span>
+          <span class="card-file">live-qs-quicksettings.png</span>
+        </div>
+        <img src="/live-qs-quicksettings.png" alt="Unified Quick Settings" loading="lazy" />
+        <div class="card-desc">Live NetworkManager tile, PipeWire audio status/slider, brightness slider (when backlight exists), and Power Profile selector.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Calendar &amp; Clock Popover</span>
+          <span class="card-file">live-qs-calendar.png</span>
+        </div>
+        <img src="/live-qs-calendar.png" alt="Calendar &amp; Clock Popover" loading="lazy" />
+        <div class="card-desc">Borderless clock opens live time, full date, and interactive month calendar with today highlighted in cyan.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Restart Confirmation</span>
+          <span class="card-file">live-qs-restart.png</span>
+        </div>
+        <img src="/live-qs-restart.png" alt="Restart Confirmation" loading="lazy" />
+        <div class="card-desc">Dedicated Restart button with safe Restart Now / Restart to UEFI Firmware / Cancel options.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Shutdown Confirmation</span>
+          <span class="card-file">live-qs-shutdown.png</span>
+        </div>
+        <img src="/live-qs-shutdown.png" alt="Shutdown Confirmation" loading="lazy" />
+        <div class="card-desc">Dedicated Shutdown button with danger-styled Shut Down Now / Cancel confirmation.</div>
+      </div></div>
+</div>
+
+<div class="lightbox" id="lb" onclick="this.classList.remove('open')"><img id="lb-img" alt="" /></div>
+<script>
+  document.querySelectorAll('.card img').forEach(img => {
+    img.addEventListener('click', () => {
+      document.getElementById('lb-img').src = img.src;
+      document.getElementById('lb').classList.add('open');
+    });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') document.getElementById('lb').classList.remove('open');
+  });
+</script>
+
+</body>
+</html>

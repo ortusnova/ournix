@@ -1,0 +1,49 @@
+{
+  "title": "Ournix Artifacts",
+  "pages": [
+    {
+      "slug": "installer-v2",
+      "title": "Installer v2 Captures",
+      "file": "installer-v2.html",
+      "assets": [
+        "gui-v2-step1-welcome.png",
+        "gui-v2-step2-hardware.png",
+        "gui-v2-step4-disks.png",
+        "gui-v2-step4-dropdown-open.png",
+        "gui-v2-step4-3parts.png",
+        "gui-v2-step4-disks-scrolled.png"
+      ]
+    },
+    {
+      "slug": "layout5-mockup",
+      "title": "Quickshell Layout 05 Mockup",
+      "file": "layout5-mockup.html",
+      "assets": []
+    },
+    {
+      "slug": "live-shell",
+      "title": "Live Shell Captures",
+      "file": "live-shell.html",
+      "assets": [
+        "live-qs-boot.png",
+        "live-qs-apps.png",
+        "live-qs-quicksettings.png",
+        "live-qs-calendar.png",
+        "live-qs-restart.png",
+        "live-qs-shutdown.png"
+      ]
+    },
+    {
+      "slug": "plan",
+      "title": "Implementation Plan",
+      "file": "plan.html",
+      "assets": []
+    },
+    {
+      "slug": "installer-mockup",
+      "title": "Installer Mockup",
+      "file": "installer-mockup.html",
+      "assets": []
+    }
+  ]
+}
